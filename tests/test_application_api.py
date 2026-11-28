@@ -928,6 +928,8 @@ class ApplicationApiFreezeTest(unittest.TestCase):
         cls = getattr(module, service_name)
         if service_name == "SessionService":
             return cls(OperationSession("N/D", "09:00", "18:00"))
+        if service_name == "Model28ForwardValidationService":
+            return cls(object(), markets=("XAUUSD",))
         return cls()
 
     def _imports(self, path: Path) -> set[str]:
