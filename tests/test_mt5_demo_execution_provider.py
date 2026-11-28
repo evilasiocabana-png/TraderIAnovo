@@ -320,7 +320,7 @@ class MT5DemoExecutionProviderTest(unittest.TestCase):
                     stop=110.0,
                     target=0.0,
                     operational_model=MODEL_8_ID,
-                    plan_identity="XAUUSD|M5|M8|REENTRY_BUY",
+                    plan_identity=f"XAUUSD|M5|{candle_time}|M8|REENTRY_BUY",
                     plan_snapshot={
                         "candle_time": candle_time,
                         "indicator_source": "MT5_NATIVE",
@@ -569,7 +569,8 @@ class MT5DemoExecutionProviderTest(unittest.TestCase):
 
             self.assertTrue(first.accepted)
             self.assertFalse(second.accepted)
-            self.assertIn("duplicado", second.message)
+            self.assertIn("aceito e persistido", second.message)
+            self.assertEqual(len(mt5.requests), 1)
 
     def test_bloqueia_plano_identico_de_modelos_diferentes_no_mesmo_candle(self) -> None:
         mt5 = _FakeMT5()
