@@ -854,3 +854,25 @@ Rotina de recuperacao sem navegador garante worker Real somente quando
 controle previamente autorizado, inclusive se ciclo Demo ja estiver recente.
 15 testes isolados passaram; nenhuma ordem de teste. Reinicio Windows completo
 nao realizado. Backup local TEMP/traderia_fixed_accounts_dcncnlrk.
+
+
+## 2026-11-28 - Auditoria diaria apos fechamento semanal
+
+Demo autorizada conferida nos scripts, ambiente efetivo do processo e MT5.
+Agenda mantem novas entradas desligadas; ciclo e worker Real atualizam.
+Persistem as mesmas 3 posicoes Demo XAUUSD da sexta, sem pendentes; Real sem
+posicoes. Nao reenviado fechamento em mercado fechado nem alterada conta Real.
+1230 encerramentos sem diferenca de custos; 27 curvas reconciliadas em
+quantidade, saldo, estado e faixa. 4094 tentativas/resultados sem orfas;
+2399 aceites confirmados em dados nativos. Sem novas tentativas em 24h;
+30 rejeicoes desde sexta agrupadas em 11 motivos com horarios.
+Duas leituras de 19 ativos: 18 coincidem no ultimo candle, sem avanco tambem
+no MT5; BTCUSD avanca ticks nativos, com cache ainda de sexta e entradas
+suspensas. Convergencia na reabertura permanece pendente, sem forcar envio.
+142 testes focados passaram em copia isolada; persistencia isolada confirmada.
+Nenhuma ordem de teste, estrategia, lote, stop, conta ou posicao alterados.
+Pendentes: fechamento das 3 posicoes, calendario especial, retomada natural
+domingo, reinicio Windows, cobertura integral pre-envio e 2 linhas legadas.
+Supervisor horario PENDING por captura vencida; nao certificado verde.
+Evidencias e conclusao por item: TEMP/traderia_audit_nov28_m2llqa4u.
+Inicio e conclusao reais registrados via application.operational_audit.event.
