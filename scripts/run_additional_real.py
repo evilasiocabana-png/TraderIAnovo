@@ -85,14 +85,14 @@ def cycle(service, mt5) -> dict:
             blocked = gate(pair, timeframe)
             if blocked is not None:
                 return {**base, 'status': blocked.status, 'message': blocked.result_message}
-        service.load_mt5_forex_signals(timeframe=timeframe)
-        service.export_mt5_visual_signals()
+        # M23/M29 fixed stops remain in MT5; baskets managed above. No redundant
+        # signal generation in the receiving process's latency-sensitive loop.
         from application.demo_real_follower import DemoRealFollower
         follower = getattr(service, '_demo_real_follower', None)
         if follower is None:
             follower = DemoRealFollower()
             object.__setattr__(service, '_demo_real_follower', follower)
-        return {**base, **follower.run(service.demo_robot_execution_service.provider), 'entry_source': 'DEMO_CONFIRMED'}
+        return {**base, **follower.run(service.demo_robot_execution_service.provider), 'entry_source': 'DEMO_VALIDATED_PARALLEL'}
     # Turning Real off stops entries, not protection of its existing positions.
     service._enable_mt5_demo_provider()
     service.load_mt5_forex_signals(timeframe=timeframe)
@@ -138,7 +138,22 @@ def main() -> None:
         except Exception as exc:
             result = {"status": "ERROR", "message": str(exc)}
         write_json(STATUS, {**result, "pid": os.getpid(), "updated_at": datetime.now(timezone.utc).isoformat()})
-        time.sleep(10)
+        # Fast bounded inbox polling between risk/identity cycles. MT5 is still
+        # accessed by one thread in this worker; no new broker reads when idle.
+        for _ in range(200):
+            time.sleep(.05)
+            if result.get('entry_source') != 'DEMO_VALIDATED_PARALLEL':
+                time.sleep(1)
+                break
+            try:
+                follow = service._demo_real_follower.run(service.demo_robot_execution_service.provider)
+                if follow['status'] != 'FOLLOW_WAITING_DEMO':
+                    write_json(STATUS, {**result, **follow, 'pid':os.getpid(), 'updated_at':datetime.now(timezone.utc).isoformat()})
+                    if follow['status'] == 'FOLLOW_UNCERTAIN':
+                        break
+            except Exception as exc:
+                write_json(STATUS, {'status':'ERROR', 'message':str(exc), 'pid':os.getpid(), 'updated_at':datetime.now(timezone.utc).isoformat()})
+                break
 
 
 if __name__ == "__main__":

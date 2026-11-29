@@ -1217,10 +1217,21 @@ mt5.shutdown()
                 return pending_replacement
             try:
                 self._m30_effective_request = dict(request)
+                self._parallel_source_order = order
+                self._parallel_intent = None
                 response = self._checked_order_send(request)
             except Exception as exc:  # noqa: BLE001 - ponte externa MT5
                 response = _ExecutionSendException(exc)
+            finally:
+                self._parallel_source_order = None
             result = self._result_from_response(response, order_check=order_check)
+            if getattr(self, '_parallel_intent', None):
+                try:
+                    from application.parallel_account_dispatch import finish
+                    finish(self._parallel_intent, result)
+                except Exception:
+                    from application.operational_audit import event
+                    event('Despacho paralelo', 'PENDENTE', 'Resultado Demo nao persistido na correlacao; nao reenviar. Consultar journal e MT5.')
             self._write_log(order, result)
             if (
                 result.accepted
@@ -3688,6 +3699,10 @@ mt5.shutdown()
         )
         if entry and not weekly_entry_allowed(str(request.get("symbol", ""))):
             return _ExecutionSendException(RuntimeError("Agenda semanal fechada para este ativo; somente BTCUSD liberado."))
+        source_order = getattr(self, '_parallel_source_order', None)
+        if entry and source_order is not None and self.execution_account.mode == 'DEMO':
+            from application.parallel_account_dispatch import publish
+            self._parallel_intent = publish(self, source_order)
         return self.mt5.order_send(request)
 
     def _additional_real_consent_check(self, request: dict[str, object]) -> str | None:

@@ -901,3 +901,12 @@ Pedido explicito: Demo como referencia unica dos sinais/canais; Real com lote no
 Testes: bateria ampliada 182 aprovados e dois subtestes; 16 testes especificos finais aprovados (incluem Real M29 sem recalcular curva propria e resposta inconclusiva). Testes antigos de lote Real atualizados ao contrato 0,01; teste do worker agora exige consumo da Demo e ausencia de avaliacao independente. Backup local TEMP/traderia_demo_follow_backup_abkuo5xk. Nenhuma ordem de teste. Nova execucao natural ainda pendente; precos, rejeicoes e resultados entre contas podem diferir.
 
 Instalacao confirmada: worker Real recarregado, conta autorizada e FOLLOW_WAITING_DEMO com entry_source DEMO_CONFIRMED; ciclo avancou. Primeira copia natural permanece pendente.
+
+
+## 2026-11-29 - Despacho paralelo autorizado Demo/Real
+
+Usuario substituiu copia apos execucao Demo por despacho independente das duas contas a partir da mesma decisao validada na Demo. Publicacao duravel ocorre no limite final de transporte Demo apos identidade, permissoes, canal, SL/TP, margem e agenda, antes de order_send. Real consome sem esperar aceite Demo, preservando suas verificacoes locais e lotes 0,01/0,02/cesta100. Pode haver aceite em apenas uma conta ou precos diferentes; simultaneidade exata nao e prometida.
+
+Fila SQLite com identidade, payload e correlacao; intencao repetida bloqueada, validade 3s, expiracao registrada sem reenvio. Reservas Real e conciliacao de incerteza persistem. Gestao das cestas mantida em ciclos de aproximadamente10s; entre ciclos a fila e consultada a cada50ms, sem consultas MT5 quando vazia. Removida geracao redundante de sinais da rota ativa Real.
+
+166 testes e dois subtestes aprovados; depois do ajuste de fechamento das conexoes SQLite, 40 testes focados aprovados. Teste confirma consumo Real sem resposta Demo. Benchmark isolado de30 publicacoes: mediana7,49ms, maximo9,12ms; nao mede latencia broker nem garante sincronismo natural. Backup TEMP/traderia_parallel_backup_v5i3d7zq. Configuracao local ativada; Real e painel Demo recarregados. Nenhuma ordem de teste; primeira execucao natural e medicao do desvio de despacho pendentes.

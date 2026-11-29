@@ -6,6 +6,7 @@ The Real provider retains account, schedule, margin, stop and duplicate guards.
 import copy
 import json
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -35,6 +36,11 @@ def source_record_path():
 
 
 def records():
+    from application.parallel_account_dispatch import records as parallel_records
+    return parallel_records()
+
+
+def legacy_confirmed_records():
     path = source_record_path()
     rows = {}
     for p in (path, fallback_path(path)):
@@ -46,6 +52,9 @@ def records():
 
 
 def proof(record, now=None):
+    if record.get('parallel'):
+        from application.parallel_account_dispatch import verify
+        return verify(record)
     now = now or utcnow()
     cfg = load(PROJECT / '.traderia/runtime/supervisor_config.json')
     observation = load(PROJECT / '.traderia/runtime/supervisor_observations/m29_sequence.json')
@@ -112,11 +121,16 @@ class DemoRealFollower:
                 'state TEXT, real_ticket INTEGER, comment TEXT, symbol TEXT, since TEXT, detail TEXT);')
             db.execute('INSERT OR IGNORE INTO config VALUES (?,?)', ('activated_at', utcnow().isoformat()))
 
+    @contextmanager
     def connect(self):
         db = sqlite3.connect(self.path, timeout=1)
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA synchronous=FULL')
-        return db
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def reconcile(self, db, provider):
         uncertain = db.execute("SELECT * FROM deliveries WHERE state='CLAIMED'").fetchall()
@@ -151,10 +165,19 @@ class DemoRealFollower:
                     proof(record)
                     params = (record['order'].get('plan_snapshot') or {}).get('stop_management_parameters') or {}
                     pair = params.get('m23_m29_pair_original_ticket')
-                    mapped = db.execute("SELECT real_ticket FROM deliveries WHERE source_ticket=? AND state IN ('ACCEPTED','RECONCILED')", (pair,)).fetchone() if pair else None
+                    if pair and record.get('parallel'):
+                        from application.parallel_account_dispatch import source_id
+                        mapped = db.execute("SELECT real_ticket FROM deliveries WHERE id=? AND state IN ('ACCEPTED','RECONCILED')", (source_id(pair),)).fetchone()
+                    else:
+                        mapped = db.execute("SELECT real_ticket FROM deliveries WHERE source_ticket=? AND state IN ('ACCEPTED','RECONCILED')", (pair,)).fetchone() if pair else None
                     order = make_order(record, mapped[0] if mapped else None)
                 except (ValueError, KeyError, OSError, TypeError) as exc:
                     outcomes.append(str(exc))
+                    if record.get('parallel') and (utcnow()-stamp).total_seconds() > 3:
+                        db.execute('INSERT OR IGNORE INTO deliveries VALUES (?,?,?,?,?,?,?,?)',
+                            (record['attempt_id'], 0, 'EXPIRED', None, '', record['order']['symbol'], utcnow().isoformat(), str(exc)))
+                        db.commit()
+                        event('Envio paralelo Real', 'PENDENTE', 'Decisao expirou sem envio; nao sera repetida.', details={'reason':str(exc),'symbol':record['order']['symbol']})
                     continue
                 comment = provider._order_comment(order)
                 # Persist reservation before any broker call; survives crash and restart.
@@ -170,7 +193,7 @@ class DemoRealFollower:
                         (state, result.ticket, result.message, record['attempt_id']))
                     db.commit()
                     outcomes.append(result.message)
-                    event('Real seguindo Demo', 'CONFIRMADO' if result.accepted else 'FALHA',
+                    event('Envio paralelo Real', 'CONFIRMADO' if result.accepted else 'FALHA',
                           f'{order.symbol}: lote {order.quantity}; {result.message}',
                           details={'demo_ticket': record['result']['ticket'], 'real_ticket': result.ticket, 'accepted': result.accepted})
                     if state == 'CLAIMED':
@@ -178,4 +201,4 @@ class DemoRealFollower:
                 finally:
                     provider._demo_follow_context = None
             return {'status': 'FOLLOW_RESULT' if outcomes else 'FOLLOW_WAITING_DEMO',
-                    'message': '; '.join(outcomes) or 'Aguardando nova entrada Demo confirmada. Historico anterior nao e copiado.'}
+                    'message': '; '.join(outcomes) or 'Aguardando decisao Demo validada para despacho paralelo. Historico anterior nao e copiado.'}
