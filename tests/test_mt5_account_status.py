@@ -122,6 +122,9 @@ render_mt5_accounts_status(SimpleNamespace(), configured=True)
         assert not app.exception
         html = " ".join(item.value for item in app.markdown)
         assert "DEMO" in html and "REAL" in html
+        demo, real = html.split('<section class="mt5-account-status"><h4>REAL</h4>')
+        assert "0,10" in demo and "0,20" in demo and "+US$ 1.000,00" in demo
+        assert "0,01" in real and "0,02" in real and "+US$ 100,00" in real
         assert "SEM STATUS RECENTE" not in html  # Disabled authorization is explicit.
         assert "NOVAS ENTRADAS DESLIGADAS" in html
         save.assert_not_called()
@@ -151,7 +154,7 @@ def test_guard_restarts_demo_with_dedicated_identity():
     source = (Path(__file__).resolve().parents[1] / "scripts/traderianovo_ram_guard.ps1").read_text(encoding="utf-8")
     assert "TRADERIA_EXECUTION_ACCOUNT_MODE='DEMO'" in source
     assert "TRADERIA_REAL_EXECUTION_ENABLED='0'" in source
-    assert "TRADERIA_DEMO_ACCOUNT_LOGIN='61551556'" in source
+    assert "TRADERIA_DEMO_ACCOUNT_LOGIN='61628148'" in source
     assert "TRADERIA_DEMO_ACCOUNT_SERVER='Pepperstone-Demo'" in source
     assert "TraderIANovo\\MT5-Demo\\terminal64.exe" in source
     assert "MT5_PORTABLE='1'" in source

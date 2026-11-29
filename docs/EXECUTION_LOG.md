@@ -3344,3 +3344,8 @@ domingo, reinicio Windows, cobertura integral pre-envio e 2 linhas legadas.
 Supervisor horario PENDING por captura vencida; nao certificado verde.
 Evidencias e conclusao por item: TEMP/traderia_audit_nov28_m2llqa4u.
 Inicio e conclusao reais registrados via application.operational_audit.event.
+
+
+## 2026-11-28 - Lotes e cestas nos quadros MT5
+
+Quadros Demo e Real exibem lote normal M23, reforco M29 e alvo de lucro das cestas M23/M29. Demo: 0,10 / 0,20 e US$ 1.000 por cesta; Real: 0,01 / 0,02 e US$ 100 por cesta. Mudanca somente de apresentacao, sem alterar politica operacional. 23 testes de controles e renderizacao passaram em copia isolada. Expectativa legada do teste de inicializacao Demo atualizada para a identidade autorizada 61628148.

@@ -137,7 +137,12 @@ def render_mt5_accounts_status(forex, *, configured):
     st.caption("Solicitacao de novas entradas: " + (" + ".join(selected) if selected else "DESLIGADA"))
     cards = []
     for view in views:
+        real = view["environment"] == "REAL"
         fields = [
+            ("Lote normal M23", "0,01" if real else "0,10"),
+            ("Lote do reforco M29", "0,02" if real else "0,20"),
+            ("Alvo de lucro da cesta M23", "+US$ 100,00" if real else "+US$ 1.000,00"),
+            ("Alvo de lucro da cesta M29", "+US$ 100,00" if real else "+US$ 1.000,00"),
             ("Conta configurada", view["expected_account"]), ("Servidor configurado", view["expected_server"]),
             ("Novas entradas solicitadas", "SIM" if view["requested"] else "NAO"),
             ("Estado observado", view["status"]),
