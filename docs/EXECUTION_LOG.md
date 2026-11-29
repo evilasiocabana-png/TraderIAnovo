@@ -3378,3 +3378,10 @@ Usuario substituiu copia apos execucao Demo por despacho independente das duas c
 Fila SQLite com identidade, payload e correlacao; intencao repetida bloqueada, validade 3s, expiracao registrada sem reenvio. Reservas Real e conciliacao de incerteza persistem. Gestao das cestas mantida em ciclos de aproximadamente10s; entre ciclos a fila e consultada a cada50ms, sem consultas MT5 quando vazia. Removida geracao redundante de sinais da rota ativa Real.
 
 166 testes e dois subtestes aprovados; depois do ajuste de fechamento das conexoes SQLite, 40 testes focados aprovados. Teste confirma consumo Real sem resposta Demo. Benchmark isolado de30 publicacoes: mediana7,49ms, maximo9,12ms; nao mede latencia broker nem garante sincronismo natural. Backup TEMP/traderia_parallel_backup_v5i3d7zq. Configuracao local ativada; Real e painel Demo recarregados. Nenhuma ordem de teste; primeira execucao natural e medicao do desvio de despacho pendentes.
+
+
+## 2026-11-29 - Curva Real abaixo dos graficos Demo
+
+Relatorio ganhou painel patrimonial Real abaixo do grafico principal, de cada modelo e de cada fonte/ativo. Historico Real completo separado, base zero, resultado liquido incluindo comissao/swap/taxas; apenas posicoes integralmente encerradas, deduplicadas por deal. Conta Real autorizada validada; leitura nativa em processo isolado e cache visual de60s. Nenhuma curva Demo/continuidade importada para a Real. Contribuicao M7 e metadados de filtro usam apenas registros Real disponiveis. Data do fechamento exibida no dominio da corretora.
+
+Consulta indisponivel mostra aviso, nunca saldo zero fabricado. Sem encerramentos mostra mensagem e aguarda o primeiro fechamento. Leitura nativa confirmou duas posicoes Real abertas e zero encerramentos. 10 testes aprovados, incluindo renderizacao Streamlit com dados, sem dados e erro, separacao de ativo/fonte, custos/deduplicacao e rejeicao de conta Demo. Sintaxe do painel validada. Backup TEMP/traderia_real_chart_backup_7i4m45kw. Somente apresentacao/leitura, sem alterar sinais ou enviar ordens de teste.

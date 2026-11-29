@@ -5573,6 +5573,8 @@ def _render_m23_source_structure(source, results, *, own_model=False, reference_
             st.info("Aguardando encerramento do M7 neste periodo e politica. Posicoes abertas ainda nao entram na curva realizada; o grafico aparece apos o primeiro encerramento confirmado.")
         else:
             st.info("Nenhuma operacao encerrada neste historico e periodo.")
+        from dashboard.real_equity import render_real_equity
+        render_real_equity(source=source, own_model=own_model, symbol=reference_symbol, scope=view_scope)
         return
     with st.expander(f"Explorar trecho e leitura de estrutura — {source}", expanded=False):
         show_channels = st.checkbox("Canais paralelos (estudo)", value=True,
@@ -5669,6 +5671,8 @@ def _render_m23_source_structure(source, results, *, own_model=False, reference_
     # Attach zoom to one layer only: a top-level layered selection creates duplicate Vega signals.
     layers[0 if show_channels else 1]["params"]=[{"name":f"m23_zoom_{panel_key}","select":{"type":"interval","encodings":["x","y"]},"bind":"scales"}]
     st.vega_lite_chart({"layer":layers,"height":390,"resolve":{"scale":{"color":"independent"}}},use_container_width=True)
+    from dashboard.real_equity import render_real_equity
+    render_real_equity(source=source, own_model=own_model, symbol=reference_symbol, scope=view_scope)
     if show_channels:
         recent = [r for r in channel_study['observations'] if r['operation']<=last][-3:]
         if canonical:
@@ -5811,6 +5815,8 @@ def _render_mt5_equity_chart(
                 "Ainda nao ha operacoes encerradas suficientes para montar a curva "
                 f"com o filtro {model_filter}."
             )
+            from dashboard.real_equity import render_real_equity
+            render_real_equity(model_filter=model_filter)
             return
         financial_columns = st.columns(3)
         financial_columns[0].metric(
@@ -5879,6 +5885,8 @@ def _render_mt5_equity_chart(
             height=260,
             key=f"mt5_equity_chart_{panel_key}_{render_version}",
         )
+        from dashboard.real_equity import render_real_equity
+        render_real_equity(model_filter=model_filter)
 
 
 def _mt5_equity_model_setup_summary(model_filter: str) -> str:
