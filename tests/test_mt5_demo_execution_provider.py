@@ -34,6 +34,22 @@ from infrastructure.execution.mt5_demo_execution_provider import (
 class MT5DemoExecutionProviderTest(unittest.TestCase):
     """Valida isolamento e conversao para request MT5."""
 
+    def setUp(self) -> None:
+        super().setUp()
+        self._clock = self.enterContext(patch("core.weekly_robot_schedule.datetime", wraps=datetime))
+        self._clock.now.return_value = datetime(2026, 11, 25, 15, 0, tzinfo=timezone.utc)
+        self.enterContext(patch.dict("os.environ", {"TRADERIA_WEEKLY_ROBOT_SCHEDULE_ENABLED": "1"}))
+
+    def test_janela_fechada_bloqueia_envio_fake(self) -> None:
+        self._clock.now.return_value = datetime(2026, 11, 28, 15, 0, tzinfo=timezone.utc)
+        mt5 = _FakeMT5()
+
+        result = self._provider(mt5).submit_order(self._order())
+
+        self.assertFalse(result.accepted)
+        self.assertIn("Agenda semanal fechada", result.message)
+        self.assertIsNone(mt5.last_request)
+
     def test_bloqueia_conta_nao_demo(self) -> None:
         mt5 = _FakeMT5(trade_mode=99)
         provider = self._provider(mt5)
@@ -304,7 +320,7 @@ class MT5DemoExecutionProviderTest(unittest.TestCase):
                     stop=110.0,
                     target=0.0,
                     operational_model=MODEL_8_ID,
-                    plan_identity="XAUUSD|M5|M8|REENTRY_BUY",
+                    plan_identity=f"XAUUSD|M5|{candle_time}|M8|REENTRY_BUY",
                     plan_snapshot={
                         "candle_time": candle_time,
                         "indicator_source": "MT5_NATIVE",
@@ -553,7 +569,8 @@ class MT5DemoExecutionProviderTest(unittest.TestCase):
 
             self.assertTrue(first.accepted)
             self.assertFalse(second.accepted)
-            self.assertIn("duplicado", second.message)
+            self.assertIn("aceito e persistido", second.message)
+            self.assertEqual(len(mt5.requests), 1)
 
     def test_bloqueia_plano_identico_de_modelos_diferentes_no_mesmo_candle(self) -> None:
         mt5 = _FakeMT5()

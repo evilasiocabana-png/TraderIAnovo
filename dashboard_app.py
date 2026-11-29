@@ -5043,13 +5043,11 @@ def _mt5_trade_audit_csv_row(
 @st.cache_data(ttl=30, show_spinner=False)
 def _report_current_entry_channels(keys, terminal_path, expected_login, expected_server):
     from application.report_entry_channel import current_channel_labels
-    from infrastructure.execution.mt5_demo_execution_provider import MT5DemoExecutionProvider
+    from application.dashboard_mt5_history import read_dashboard_mt5_history
     if not keys or not terminal_path or not expected_login or not expected_server:
         return {}
     try:
-        payload = MT5DemoExecutionProvider()._external_mt5_read(
-            "m29_sequence", terminal_path=terminal_path,
-            portable=os.getenv("MT5_PORTABLE", "0") == "1")
+        payload = read_dashboard_mt5_history(terminal_path=terminal_path)
         account = payload.get("account") or {}
         if str(account.get("login")) != expected_login or account.get("server") != expected_server:
             return {}
@@ -5518,9 +5516,8 @@ def _exibir_evolucao_patrimonial_mt5(report: object, rows: list[object]) -> None
 def _m7_operational_chart_results(account_mode, terminal_path, symbol="XAUUSD"):
     """Read-only: same position reconciliation as the operational M7 policy."""
     from application.model29_sequence_history import closed_m7_positions
-    from infrastructure.execution.mt5_demo_execution_provider import MT5DemoExecutionProvider
-    payload = MT5DemoExecutionProvider()._external_mt5_read(
-        "m29_sequence", portable=os.getenv("MT5_PORTABLE", "0") == "1")
+    from application.dashboard_mt5_history import read_dashboard_mt5_history
+    payload = read_dashboard_mt5_history()
     account = payload.get("account") or {}
     if not payload.get("ok") or not account.get("login") or not account.get("server"):
         raise RuntimeError("Historico operacional M7 indisponivel")
@@ -7996,9 +7993,8 @@ def _model23_sequence_title_suffix(_provider, account_mode, terminal_path):
     from application.model29_sequence_history import closed_m7_positions
     import hashlib
     try:
-        from infrastructure.execution.mt5_demo_execution_provider import MT5DemoExecutionProvider
-        reader = _provider if callable(getattr(_provider, "_external_mt5_read", None)) else MT5DemoExecutionProvider()
-        payload = reader._external_mt5_read("m29_sequence", portable=os.getenv("MT5_PORTABLE", "0") == "1")
+        from application.dashboard_mt5_history import read_dashboard_mt5_history
+        payload = read_dashboard_mt5_history(provider=_provider)
         account = payload.get("account") or {}
         if not payload.get("ok") or not account.get("login") or not account.get("server"):
             return " (sequencia indisponivel)"
@@ -8030,9 +8026,8 @@ def _model29_sequence_title_suffix(_provider, account_mode, terminal_path):
     from application.model29_sequence_history import closed_m7_positions
     import hashlib
     try:
-        from infrastructure.execution.mt5_demo_execution_provider import MT5DemoExecutionProvider
-        reader = _provider if callable(getattr(_provider, "_external_mt5_read", None)) else MT5DemoExecutionProvider()
-        payload = reader._external_mt5_read("m29_sequence", portable=os.getenv("MT5_PORTABLE", "0") == "1")
+        from application.dashboard_mt5_history import read_dashboard_mt5_history
+        payload = read_dashboard_mt5_history(provider=_provider)
         account = payload.get("account") or {}
         if not payload.get("ok") or not account.get("login") or not account.get("server"):
             return " (sequencia indisponivel)"

@@ -741,6 +741,55 @@ EXPECTED_PUBLIC_API: dict[str, dict[str, object]] = {'Alpha001ResearchService': 
 
 
 
+# Contract changes already shipped before the November account update.
+EXPECTED_PUBLIC_API["DashboardService"]["methods"].update({'close_all_demo_positions': "(self, reason: str = 'WEEKLY_FRIDAY_CLOSE', *, exclude_symbols: "
+                             'tuple[str, ...] = (), cancel_pending: bool = False) -> dict[str, '
+                             'typing.Any]',
+ 'get_learning_dashboard': "(self, page: int = 0, source: str = '', executor: str = '') -> dict",
+ 'get_model28_forward_validation_report': '(self) -> dict[str, typing.Any]',
+ 'get_model28_live_selection': '(self, symbol: str | None = None) -> '
+                               'application.model28_pattern_miner_shadow.Model28LiveSelection | None',
+ 'get_model_ui_state': '(self, selections=())',
+ 'has_model28_operational_contracts': '(self) -> bool',
+ 'list_model28_live_selections': '(self) -> '
+                                 'tuple[application.model28_pattern_miner_shadow.Model28LiveSelection, '
+                                 '...]',
+ 'set_model30_enabled': '(self, value: bool) -> None',
+ 'update_model28_forward_validation_data': '(self, progress_callback: Any = None) -> dict[str, '
+                                           'typing.Any]'})
+EXPECTED_PUBLIC_API.update({'Model28ForwardValidationService': {'methods': {'load_report': "(self) -> 'dict[str, Any]'",
+                                                 'update': "(self, *, now: 'datetime | None' = None, "
+                                                           "progress_callback: 'Callable[[int, int, "
+                                                           "str], None] | None' = None) -> 'dict[str, "
+                                                           "Any]'"},
+                                     'module': 'application.model28_forward_validation_service'},
+ 'XauPatternMinerService': {'methods': {'calculate_maximum': "(self) -> 'PatternReplayState'",
+                                        'ensure_loaded': "(self) -> 'PatternReplayState'",
+                                        'load': "(self) -> 'PatternReplayState'",
+                                        'load_summary': "(self) -> 'dict[str, object] | None'",
+                                        'operational_specs': "(self) -> 'tuple[OperationalPatternSpec, "
+                                                             "...]'",
+                                        'pause': "(self) -> 'PatternReplayState'",
+                                        'prepare_adaptive_shadow': "(self, limit: 'int' = 12) -> "
+                                                                   "'tuple[OperationalPatternSpec, "
+                                                                   "...]'",
+                                        'process_batch': "(self, quantity: 'int | None' = None) -> "
+                                                         "'PatternReplayState'",
+                                        'promote_pattern': "(self, pattern_id: 'str') -> "
+                                                           "'OperationalPatternSpec'",
+                                        'release': "(self) -> 'None'",
+                                        'reset': "(self) -> 'PatternReplayState'",
+                                        'restore_cache': "(self) -> 'PatternReplayState'",
+                                        'resume': "(self) -> 'PatternReplayState'",
+                                        'run_to_end': "(self) -> 'PatternReplayState'",
+                                        'save_summary': "(self) -> 'dict[str, object]'",
+                                        'set_shadow': "(self, versioned_id: 'str', enabled: 'bool') -> "
+                                                      "'OperationalPatternSpec'",
+                                        'shadow_results': "(self) -> 'tuple[ShadowSignalResult, ...]'",
+                                        'start': "(self, speed: 'str') -> 'PatternReplayState'",
+                                        'state': "(self) -> 'PatternReplayState'"},
+                            'module': 'application.xau_pattern_miner_service'}})
+
 class ApplicationApiFreezeTest(unittest.TestCase):
     """Protege assinaturas publicas dos servicos de application."""
 
@@ -879,6 +928,8 @@ class ApplicationApiFreezeTest(unittest.TestCase):
         cls = getattr(module, service_name)
         if service_name == "SessionService":
             return cls(OperationSession("N/D", "09:00", "18:00"))
+        if service_name == "Model28ForwardValidationService":
+            return cls(object(), markets=("XAUUSD",))
         return cls()
 
     def _imports(self, path: Path) -> set[str]:
