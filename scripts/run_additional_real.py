@@ -78,9 +78,21 @@ def cycle(service, mt5) -> dict:
         return {**base, "status": "WEEKLY_WINDOW_CLOSED", "message": str(closed.get("message", "Agenda fechada.")), "close_result": closed}
     pair = str(online.get("pair") or "TODOS")
     if not configuration_error and real_control_allows(entry=True) and online.get("online") is True:
-        service.arm_demo_robot(pair=pair, timeframe=timeframe)
-        result = service.run_online_demo_robot_cycle(pair=pair, timeframe=timeframe)
-        return {**base, "status": result.status, "message": result.result_message}
+        # The Demo owns signal/channel decisions. Real only manages its own
+        # positions and consumes fresh confirmed Demo executions.
+        service._enable_mt5_demo_provider()
+        for gate in (service._evaluate_model23_risk_gate, service._evaluate_model29_risk_gate):
+            blocked = gate(pair, timeframe)
+            if blocked is not None:
+                return {**base, 'status': blocked.status, 'message': blocked.result_message}
+        service.load_mt5_forex_signals(timeframe=timeframe)
+        service.export_mt5_visual_signals()
+        from application.demo_real_follower import DemoRealFollower
+        follower = getattr(service, '_demo_real_follower', None)
+        if follower is None:
+            follower = DemoRealFollower()
+            object.__setattr__(service, '_demo_real_follower', follower)
+        return {**base, **follower.run(service.demo_robot_execution_service.provider), 'entry_source': 'DEMO_CONFIRMED'}
     # Turning Real off stops entries, not protection of its existing positions.
     service._enable_mt5_demo_provider()
     service.load_mt5_forex_signals(timeframe=timeframe)

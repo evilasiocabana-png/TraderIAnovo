@@ -64,6 +64,7 @@ def real_worker_environment() -> dict[str, str]:
     env.update({
         "TRADERIA_EXECUTION_ACCOUNT_MODE": "REAL",
         "TRADERIA_REAL_EXECUTION_ENABLED": "1",
+        "TRADERIA_REAL_FOLLOW_DEMO": "1",
         "TRADERIA_REAL_ACCOUNT_LOGIN": REAL_LOGIN,
         "TRADERIA_REAL_ACCOUNT_SERVER": REAL_SERVER,
         "TRADERIA_ADDITIONAL_REAL_CONTROL": str(CONTROL),

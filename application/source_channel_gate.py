@@ -157,6 +157,9 @@ def order_error(provider, order):
             return "Modo sem contrato RR1 valido"
         if not math.isclose(float(order.quantity), entry_volume(p, order.symbol, 0.1, route=model), abs_tol=1e-8):
             return f"Reforco exige lote {entry_volume(p, order.symbol, 0.1, route=model):.2f}; aguarde plano atualizado"
+        if str(provider.execution_account.mode) == 'REAL':
+            from application.demo_real_follower import validation_error
+            return validation_error(provider, order)
         state = reference_state(provider, order.symbol, source, route=route)
         if state["blocked"]:
             return state.get("reason") or f"M{source}/{order.symbol}: canal de baixa no M23 suspende reforcos"

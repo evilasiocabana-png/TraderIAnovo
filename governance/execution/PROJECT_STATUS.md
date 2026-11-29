@@ -892,3 +892,12 @@ Leitura final 19:01:55 BRT: 6 ativos avancaram o candle nativo; cache alinhado e
 110 testes focados passaram em copia isolada (incluindo restart_demo_account); persistencia isolada aprovada. Observacoes pre-envio deduplicadas registram filtros, NO_NEW_CANDLE e TEMPORAL_BLOCKED; cobertura de todos os sinais nao comprovada. Tres posicoes Demo XAUUSD de sexta ainda abertas; nenhuma ordem enviada ou posicao alterada. Duas linhas legadas ilegiveis preservadas. Sem reparo especulativo, reinicio ou alteracao de estrategia. Inicio, itens, conclusao com pendencias e atualizacao final registrados no log. Evidencias locais: C:\Users\evcab\AppData\Local\Temp\traderia_audit_nov29_t6yz1jiq.
 
 Calendario consultado: https://pepperstone.com/en/about-us/trading-hours (GMT+2: Forex00:01 e Gold01:01 na segunda, equivalentes a domingo19:01/20:01 BRT). Especificacao individual no terminal e nova execucao natural permanecem pendentes. Auditoria diaria nao equivale a monitoramento continuo.
+
+
+## 2026-11-29 - Real segue entradas Demo confirmadas
+
+Pedido explicito: Demo como referencia unica dos sinais/canais; Real com lote normal 0,01, reforco 0,02 e cesta US$100. Causa da divergencia: gate patrimonial M29 recusava Real; trabalhador Real recalculava decisoes independentes. Nova rota consome journal Demo e evidencia nativa passiva recente, confirma preenchimento integral e posicao ainda aberta, sem conectar novamente ao terminal Demo. Gestao e protecoes Real preservadas. Sem copia de ordens anteriores a ativacao; prazo maximo de 120s; evidencia ausente/vencida bloqueia. Reserva SQLite persistida antes do envio, conciliacao de resultado incerto e nenhuma repeticao automatica; ticket da dupla M23/M29 traduzido para o ticket Real.
+
+Testes: bateria ampliada 182 aprovados e dois subtestes; 16 testes especificos finais aprovados (incluem Real M29 sem recalcular curva propria e resposta inconclusiva). Testes antigos de lote Real atualizados ao contrato 0,01; teste do worker agora exige consumo da Demo e ausencia de avaliacao independente. Backup local TEMP/traderia_demo_follow_backup_abkuo5xk. Nenhuma ordem de teste. Nova execucao natural ainda pendente; precos, rejeicoes e resultados entre contas podem diferir.
+
+Instalacao confirmada: worker Real recarregado, conta autorizada e FOLLOW_WAITING_DEMO com entry_source DEMO_CONFIRMED; ciclo avancou. Primeira copia natural permanece pendente.

@@ -70,18 +70,22 @@ def test_disabled_worker_never_calls_strategy_or_order_send():
     assert not mt5.requests
 
 
-def test_enabled_worker_uses_existing_strategy_and_selected_pair():
+def test_enabled_worker_follows_demo_without_independent_entries():
     mt5, _, _ = fixtures.MT5RealAccountTest().real()
     service = Mock()
-    service.run_online_demo_robot_cycle.return_value = SimpleNamespace(status="WAIT", result_message="No pattern")
+    service._evaluate_model23_risk_gate.return_value = None
+    service._evaluate_model29_risk_gate.return_value = None
+    service._demo_real_follower.run.return_value = {"status": "FOLLOW_WAITING_DEMO", "message": "Waiting"}
     with patch("core.mt5_execution_account.MT5ExecutionAccount.rejection", return_value=None), \
          patch.object(worker, "real_control_allows", return_value=True), \
          patch.object(worker, "synchronize_inputs"), patch.object(worker, "apply_models") as models, \
          patch.object(worker, "read_json", return_value={"online": True, "pair": "TODOS", "timeframe": "M5"}), \
          patch.dict(os.environ, {"TRADERIA_WEEKLY_ROBOT_SCHEDULE_ENABLED": "0"}):
-        assert worker.cycle(service, mt5)["status"] == "WAIT"
+        assert worker.cycle(service, mt5)["status"] == "FOLLOW_WAITING_DEMO"
     models.assert_called_once_with(service)
-    service.run_online_demo_robot_cycle.assert_called_once_with(pair="TODOS", timeframe="M5")
+    service.run_online_demo_robot_cycle.assert_not_called()
+    service.arm_demo_robot.assert_not_called()
+    service._demo_real_follower.run.assert_called_once_with(service.demo_robot_execution_service.provider)
 
 
 def test_disable_keeps_management_without_new_entries():

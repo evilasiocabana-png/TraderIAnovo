@@ -1,6 +1,7 @@
 """Real-mode transport tests using only the in-memory MT5 fake."""
 
 from types import SimpleNamespace
+from dataclasses import replace
 from unittest.mock import patch
 import unittest
 
@@ -22,16 +23,17 @@ class MT5RealAccountTest(unittest.TestCase):
         )
         provider, order = self.provider(mt5)
         provider.execution_account = MT5ExecutionAccount("REAL", "123", "Test-Live", True)
-        return mt5, provider, order
+        return mt5, provider, replace(order, quantity=0.01)
 
-    def test_same_order_geometry_and_volume_in_real_and_demo(self):
+    def test_same_geometry_with_authorized_real_volume(self):
         demo = _FakeMT5()
         dp, order = self.provider(demo)
         dp.execution_account = MT5ExecutionAccount()
         real, rp, _ = self.real()
         self.assertTrue(dp.submit_order(order).accepted)
-        self.assertTrue(rp.submit_order(order).accepted)
-        self.assertEqual(demo.last_request, real.last_request)
+        self.assertTrue(rp.submit_order(replace(order, quantity=0.01)).accepted)
+        self.assertEqual(real.last_request["volume"], 0.01)
+        self.assertEqual({k:v for k,v in demo.last_request.items() if k != "volume"}, {k:v for k,v in real.last_request.items() if k != "volume"})
 
     def test_real_requires_explicit_enable_and_identity(self):
         for policy in (MT5ExecutionAccount(), MT5ExecutionAccount("REAL"),
