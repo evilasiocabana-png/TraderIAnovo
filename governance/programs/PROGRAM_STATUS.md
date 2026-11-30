@@ -525,3 +525,11 @@ Validacao: 18 testes isolados com provider falso aprovados; diff sem erros de wh
 Corrigida omissao da rota ativa: apos gates das cestas e antes do follower, chama manage_mt5_open_execution_positions. O servico reconstrui planos apenas dos tickets abertos e aceitos no journal da propria conta e encaminha todos ao PositionManager existente. Preserva source_operational_model/source_stop_management (incluindo M18 sem TP), autorizacao da conta e configuracao assisted. Sem geracao de novas entradas, sem JSON visual e sem leitura de tickets da Demo. Excecao de gestao interrompe o ciclo antes de consumir novas entradas. Rotas de agenda, gestao sem entradas e alvos das cestas permanecem inalteradas.
 
 Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e 90 testes de regressao, mais 7 subtestes, aprovados. Casos cobrem M18 SELL sem TP com RSI/SMA/HOLD e assisted ligado/desligado, passagem de todos os planos sem filtro exclusivo M18, falha antes do follower e ausencia de geracao/exportacao visual. Saidas simuladas somente; nenhuma ordem de teste. Codigo salvo e publicado por pedido explicito. Processo Real existente NAO reiniciado: ativacao operacional requer reinicio pelo usuario; ate la o processo antigo nao possui esta chamada nova. Correcao nao garante igualdade temporal de saidas entre contas.
+
+### 2026-11-30 - Inicio Real em segundo plano com um tick persistente
+- Ambiente normal do executor Real preserva TRADERIA_REAL_TP_ONE_TICK=1.
+- Status informa um tick ativo e versao da gestao de saidas registradas.
+- Script restart_real_background.ps1 oferece CheckOnly sem mutacao e migracao manual: valida conta, servidor, status recente, PID, caminho e instante de criacao; aguarda encerramento; inicia oculto com logs separados; confirma novo PID e ambos os recursos pelo status.
+- Bloqueio exclusivo existente do executor preservado contra duplicacao. Timeout exige inspecao, sem repetir automaticamente o reinicio.
+- Validacao: 37 testes passaram (dual MT5, gestao de saidas registradas e um tick); precheck no processo atual aprovado. Atalho local atualizado com backup temporario.
+- Executor em curso nao reiniciado pelo agente. Migracao depende da ativacao final pelo usuario; nao afirmar segundo plano ativo antes de verificar status novo.

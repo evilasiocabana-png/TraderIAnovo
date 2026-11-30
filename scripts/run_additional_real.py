@@ -58,6 +58,8 @@ def cycle(service, mt5) -> dict:
         "server": getattr(account, "server", None),
         "balance": getattr(account, "balance", None),
         "real_equity_entry_filter": VERSION,
+        "source_exit_management": "RECORDED_SOURCE_EXITS_V1",
+        "real_tp_one_tick": os.getenv("TRADERIA_REAL_TP_ONE_TICK") == "1",
     }
     if rejection:
         return {**base, "status": "ACCOUNT_BLOCKED", "message": rejection + " " + permissions_label(permissions)}

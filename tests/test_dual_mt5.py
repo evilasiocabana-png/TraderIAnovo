@@ -26,6 +26,7 @@ def test_child_environment_is_not_primary_environment():
         assert child["TRADERIA_EXECUTION_ACCOUNT_MODE"] == "REAL"
         assert child["MT5_PATH"] == str(dual.REAL_TERMINAL)
         assert "MT5_PASSWORD" not in child
+        assert child["TRADERIA_REAL_TP_ONE_TICK"] == "1"
         assert os.environ["MT5_PATH"] == "demo.exe"
         assert Path(child["TRADERIA_ACCOUNT_RUNTIME_ROOT"]) != dual.PROJECT
 
