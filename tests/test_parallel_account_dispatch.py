@@ -10,6 +10,7 @@ from tests.test_demo_real_follower import record,provider
 
 @pytest.fixture
 def bus(tmp_path,monkeypatch):
+    monkeypatch.setattr(f,'equity_permission',lambda r: {'allowed':True,'version':'test'})
     monkeypatch.setattr(p,'DB',tmp_path/'bus.sqlite')
     monkeypatch.setattr(p,'CONFIG',tmp_path/'config.json')
     monkeypatch.setattr(p,'PROJECT',tmp_path)

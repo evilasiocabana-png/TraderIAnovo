@@ -494,3 +494,14 @@ Validacao: 96 testes focados passaram; sem ordem de teste. Medicao local 10 mil 
 Pendencias explicitamente preservadas: duas linhas legadas de julho ilegíveis foram isoladas pelo leitor, sem apagar original nem inventar conteudo; 27 aceites ainda exigem historico nativo de ordens (717 outros confirmados como ORDEM_HISTORICA na copia). Ausencia de deal nao prova falha, pois ordens podem ser canceladas. Estado geral nao certificado verde. Futuro fechamento semanal e reinicio de Windows ainda exigem observacao natural; processo Windows depende de sessao do usuario. Nao foram executadas sete auditorias horarias nem garantida ausencia total de falhas.
 
 Validacao final local: AppTest do Streamlit renderizou o indicador e os detalhes sem excecoes; checkbox desabilitado e desmarcado enquanto existem pendencias. Conferencia visual pelo Chrome nao concluida por timeout do controle. Tarefas Windows retornaram codigo 0; ciclo real avancou apos recarga. Estado final da auditoria PENDING: custos e 27 curvas conformes, 27 aceites aguardam historico de ordens. Nao afirmar verde ou sete auditorias horarias.
+
+
+## 2026-11-30 - Filtro patrimonial para todas as novas entradas Real
+
+Usuario confirmou Demo inalterada e Real somente com permissao M29 da curva Demo por fonte/ativo. Implementado real_equity_entry_gate: consome observacao passiva m29_sequence da Demo autorizada, rejeita ausencia/erro/idade superior a180s/horario futuro/identidade divergente/fonte desconhecida. Recalcula a mesma permissao com memoria de rompimento; resultados reutilizados por versao da observacao e fonte. Sem consulta extra MT5 e sem alterar o envio Demo. Real normal0,01, reforco0,02 e cesta100 preservados; gestao de posicoes e pareamento original/reforco mantidos.
+
+Follower registra FILTERED duravelmente e motivo no log, sem reproduzir posteriormente uma decisao bloqueada. Provider revalida permissao antes de enviar, inclusive dentro do bloqueio de envio existente. Decisoes aceitas guardam referencia e evidencias no plano. Nao cancela retroativamente pendentes nem fecha posicoes existentes.
+
+Validacao isolada:182 testes e2 subtestes passaram. Primeira execucao dos testes no checkout teve5 falhas Demo ao ler configuracao operacional local; mesma bateria em copia sem runtime passou integralmente. Testes cobrem validade/identidade, canal ausente, memoria M29, origem do reforco, bloqueio persistente e revalidacao. Medicao local M18:121,4ms primeiro calculo,0,7ms cache; nao equivale a latencia broker.
+
+Backup local: TEMP/traderia_real_gate_backup_tcvf_2_4. Recarregado somente worker Real, PID25604; status de13:33:49UTC confirmou REAL_DEMO_M29_PERMISSION_V1, conta51618035 e conexao autorizada. Demo avancou13:33:50UTC sem reinicio. Zero entregas inconclusivas antes da recarga. Nenhuma ordem de teste; primeira entrada natural com o filtro novo permanece pendente.

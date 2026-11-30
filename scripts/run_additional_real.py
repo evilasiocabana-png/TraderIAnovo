@@ -47,6 +47,7 @@ def cycle(service, mt5) -> dict:
     from core.mt5_execution_account import MT5ExecutionAccount
     from core.mt5_permissions import read_permissions, permissions_label
     from core.weekly_robot_schedule import weekly_robot_schedule_decision
+    from application.real_equity_entry_gate import VERSION
 
     permissions = read_permissions(mt5)
     account = mt5.account_info()
@@ -56,6 +57,7 @@ def cycle(service, mt5) -> dict:
         "login": getattr(account, "login", None),
         "server": getattr(account, "server", None),
         "balance": getattr(account, "balance", None),
+        "real_equity_entry_filter": VERSION,
     }
     if rejection:
         return {**base, "status": "ACCOUNT_BLOCKED", "message": rejection + " " + permissions_label(permissions)}

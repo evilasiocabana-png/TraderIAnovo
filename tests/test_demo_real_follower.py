@@ -9,6 +9,11 @@ from domain.contracts.execution_order import ExecutionOrder
 from domain.contracts.execution_result import ExecutionResult
 
 
+@pytest.fixture(autouse=True)
+def approved_equity(monkeypatch):
+    monkeypatch.setattr(f, 'equity_permission', lambda r: {'allowed': True, 'version': 'test'})
+
+
 def record(model="MODELO_23_BASKET_ACCUMULATOR_SOURCE_M5"):
     order=ExecutionOrder("BUY",.1,100,90,120,symbol="USDJPY",operational_model=model,plan_identity="fresh",plan_snapshot={"stop_management_parameters":{"reinforcement_reference":"demo-curve"}})
     return dict(attempt_id="one",timestamp=f.utcnow().isoformat(),order=asdict(order),result=dict(accepted=True,ticket=10))
@@ -36,6 +41,25 @@ def test_sizes_and_immutable_source():
 def test_no_replay_on_restart(tmp_path,monkeypatch):
     x,r,p=setup(tmp_path,monkeypatch);x.run(p);f.DemoRealFollower(x.path).run(p)
     assert p.submit_order.call_count==1
+
+
+def test_equity_denial_is_persistent_and_does_not_submit(tmp_path, monkeypatch):
+    x, r, p = setup(tmp_path, monkeypatch)
+    monkeypatch.setattr(f, 'equity_permission', lambda r: {'allowed': False, 'reason': 'no channel'})
+    x.run(p)
+    monkeypatch.setattr(f, 'equity_permission', lambda r: {'allowed': True})
+    f.DemoRealFollower(x.path).run(p)
+    p.submit_order.assert_not_called()
+    with x.connect() as db:
+        assert db.execute('SELECT state FROM deliveries').fetchone()[0] == 'FILTERED'
+
+
+def test_provider_rechecks_equity_permission(monkeypatch):
+    p=provider();r=record();o=f.make_order(r)
+    p._demo_follow_context={'record':r,'order':asdict(o)}
+    monkeypatch.setattr(f,'proof',lambda r: {})
+    monkeypatch.setattr(f,'equity_permission',lambda r: {'allowed':False,'reason':'expired'})
+    assert f.validation_error(p,o)=='expired'
 
 
 def test_old_entries_not_copied(tmp_path,monkeypatch):
