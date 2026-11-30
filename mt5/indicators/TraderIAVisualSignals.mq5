@@ -8,11 +8,13 @@
 
 input string SignalFileName = "traderia_visual_signals.json";
 input int RefreshSeconds = 2;
-input bool HideNativeTradeLevels = true;
+input bool HideNativeTradeLevels = false;
 input bool DrawThinPriceLabels = true;
-input bool AutoAttachToOpenCharts = true;
+input bool AutoAttachToOpenCharts = false;
 input bool ExportNativeM5Indicators = true;
 input string NativeIndicatorFileName = "traderia_native_m5_indicators.csv";
+// Native MT5 trade levels are the default; custom overlays require opt-in.
+input bool ShowVisualSignals = false;
 
 string PREFIX = "TRADERIA_VISUAL_";
 string LAST_VALID_CONTENT = "";
@@ -256,6 +258,8 @@ bool FindLastConfirmedSwing(
 
 void ApplyChartVisualPolicy()
 {
+   if(!ShowVisualSignals)
+      return;
    if(LAST_CHART_POLICY_APPLIED > 0 && TimeCurrent() - LAST_CHART_POLICY_APPLIED < 60)
       return;
 
@@ -336,6 +340,12 @@ int OnCalculate(
 
 void DrawTraderIASignals()
 {
+   if(!ShowVisualSignals)
+   {
+      DeleteTraderIAObjects();
+      Comment("");
+      return;
+   }
    string content = ReadSignalFile();
    if(content == "")
    {

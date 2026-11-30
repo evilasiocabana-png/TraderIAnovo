@@ -64,20 +64,5 @@ scale_fix_max=0
 scale_fix_max_val=0.000000
 </indicator>
 
-<indicator>
-name=Custom Indicator
-path=Indicators\TraderIAVisualSignals.ex5
-apply=1
-show_data=1
-scale_inherit=0
-scale_line=0
-scale_line_percent=50
-scale_line_value=0.000000
-scale_fix_min=0
-scale_fix_min_val=0.000000
-scale_fix_max=0
-scale_fix_max_val=0.000000
-SignalsFile=traderia_visual_signals.json
-</indicator>
 </window>
 </chart>

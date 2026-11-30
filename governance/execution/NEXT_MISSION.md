@@ -581,3 +581,11 @@ Validacao: 96 testes focados passaram; sem ordem de teste. Medicao local 10 mil 
 Pendencias explicitamente preservadas: duas linhas legadas de julho ilegíveis foram isoladas pelo leitor, sem apagar original nem inventar conteudo; 27 aceites ainda exigem historico nativo de ordens (717 outros confirmados como ORDEM_HISTORICA na copia). Ausencia de deal nao prova falha, pois ordens podem ser canceladas. Estado geral nao certificado verde. Futuro fechamento semanal e reinicio de Windows ainda exigem observacao natural; processo Windows depende de sessao do usuario. Nao foram executadas sete auditorias horarias nem garantida ausencia total de falhas.
 
 Validacao final local: AppTest do Streamlit renderizou o indicador e os detalhes sem excecoes; checkbox desabilitado e desmarcado enquanto existem pendencias. Conferencia visual pelo Chrome nao concluida por timeout do controle. Tarefas Windows retornaram codigo 0; ciclo real avancou apos recarga. Estado final da auditoria PENDING: custos e 27 curvas conformes, 27 aceites aguardam historico de ordens. Nao afirmar verde ou sete auditorias horarias.
+
+## 2026-11-30 - Graficos MT5 com marcacoes nativas
+
+Pedido explicito do usuario: retirar TraderIAVisualSignals de todos os graficos da conta Real e impedir retorno automatico. Removidas instancias pela interface; autoanexacao desativada antes da retirada final. Codigo passa a iniciar com ShowVisualSignals=false, HideNativeTradeLevels=false e AutoAttachToOpenCharts=false. Com visual desligado, nenhuma politica de anexacao/ocultacao e aplicada e objetos proprios sao limpos. Template nao inclui mais o indicador customizado.
+
+Exportacao de dados e gestao operacional Python preservadas: a rota legada de exportacao tambem aciona Position Manager, portanto nao foi desligada para uma mudanca de apresentacao. Indicador preserva exportacao nativa quando instalado explicitamente. Nenhuma ordem enviada ou modificada pelo agente.
+
+Compilacao MetaEditor: zero erros e zero avisos. Tres testes existentes e quatro subtestes aprovados. EX5 e fonte instalados somente no terminal Real; hashes da compilacao e instalacao iguais. Backup local em TEMP/traderia_visual_native_20261130_171649/backup_real. Demo nao alterada. Proximo acompanhamento: eventual reaplicacao manual deve respeitar padrao sem overlay; nao e necessario reiniciar robo ou terminal.

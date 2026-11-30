@@ -3396,3 +3396,11 @@ Follower registra FILTERED duravelmente e motivo no log, sem reproduzir posterio
 Validacao isolada:182 testes e2 subtestes passaram. Primeira execucao dos testes no checkout teve5 falhas Demo ao ler configuracao operacional local; mesma bateria em copia sem runtime passou integralmente. Testes cobrem validade/identidade, canal ausente, memoria M29, origem do reforco, bloqueio persistente e revalidacao. Medicao local M18:121,4ms primeiro calculo,0,7ms cache; nao equivale a latencia broker.
 
 Backup local: TEMP/traderia_real_gate_backup_tcvf_2_4. Recarregado somente worker Real, PID25604; status de13:33:49UTC confirmou REAL_DEMO_M29_PERMISSION_V1, conta51618035 e conexao autorizada. Demo avancou13:33:50UTC sem reinicio. Zero entregas inconclusivas antes da recarga. Nenhuma ordem de teste; primeira entrada natural com o filtro novo permanece pendente.
+
+## 2026-11-30 - Graficos MT5 com marcacoes nativas
+
+Pedido explicito do usuario: retirar TraderIAVisualSignals de todos os graficos da conta Real e impedir retorno automatico. Removidas instancias pela interface; autoanexacao desativada antes da retirada final. Codigo passa a iniciar com ShowVisualSignals=false, HideNativeTradeLevels=false e AutoAttachToOpenCharts=false. Com visual desligado, nenhuma politica de anexacao/ocultacao e aplicada e objetos proprios sao limpos. Template nao inclui mais o indicador customizado.
+
+Exportacao de dados e gestao operacional Python preservadas: a rota legada de exportacao tambem aciona Position Manager, portanto nao foi desligada para uma mudanca de apresentacao. Indicador preserva exportacao nativa quando instalado explicitamente. Nenhuma ordem enviada ou modificada pelo agente.
+
+Compilacao MetaEditor: zero erros e zero avisos. Tres testes existentes e quatro subtestes aprovados. EX5 e fonte instalados somente no terminal Real; hashes da compilacao e instalacao iguais. Backup local em TEMP/traderia_visual_native_20261130_171649/backup_real. Demo nao alterada. Proximo acompanhamento: eventual reaplicacao manual deve respeitar padrao sem overlay; nao e necessario reiniciar robo ou terminal.
