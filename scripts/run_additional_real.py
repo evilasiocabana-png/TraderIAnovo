@@ -87,8 +87,9 @@ def cycle(service, mt5) -> dict:
             blocked = gate(pair, timeframe)
             if blocked is not None:
                 return {**base, 'status': blocked.status, 'message': blocked.result_message}
-        # M23/M29 fixed stops remain in MT5; baskets managed above. No redundant
-        # signal generation in the receiving process's latency-sensitive loop.
+        # Restore each open Real ticket's source exit rules (RSI/SMA, etc.).
+        # Read only Real execution records; never regenerate entry signals here.
+        service.manage_mt5_open_execution_positions()
         from application.demo_real_follower import DemoRealFollower
         follower = getattr(service, '_demo_real_follower', None)
         if follower is None:

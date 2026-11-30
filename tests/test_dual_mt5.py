@@ -86,6 +86,11 @@ def test_enabled_worker_follows_demo_without_independent_entries():
     service.run_online_demo_robot_cycle.assert_not_called()
     service.arm_demo_robot.assert_not_called()
     service._demo_real_follower.run.assert_called_once_with(service.demo_robot_execution_service.provider)
+    service.manage_mt5_open_execution_positions.assert_called_once_with()
+    service.load_mt5_forex_signals.assert_not_called()
+    service.export_mt5_visual_signals.assert_not_called()
+    calls = [item[0] for item in service.mock_calls]
+    assert calls.index('manage_mt5_open_execution_positions') < calls.index('_demo_real_follower.run')
 
 
 def test_disable_keeps_management_without_new_entries():

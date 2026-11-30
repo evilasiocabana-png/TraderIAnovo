@@ -4977,6 +4977,20 @@ class DashboardService:
         except (OSError, ValueError, RuntimeError, TypeError):
             return
 
+    def manage_mt5_open_execution_positions(self) -> list:
+        """Manage recorded open tickets without regenerating entries or visual files."""
+        if not self._mt5_demo_execution_enabled():
+            return []
+        self._enable_mt5_demo_provider()
+        plans = self._position_manager_plans_from_open_execution_records()
+        if not plans:
+            return []
+        manager = PositionManagerService(
+            provider=self.demo_robot_execution_service,
+            assisted_execution_enabled=self._dynamic_exit_demo_sl_assisted_enabled(),
+        )
+        return manager.manage_plans(plans)
+
     def _position_manager_plans_from_open_execution_records(
         self,
     ) -> list[PositionTradePlan]:
