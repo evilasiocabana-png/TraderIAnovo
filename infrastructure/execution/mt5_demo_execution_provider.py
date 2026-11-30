@@ -1201,6 +1201,16 @@ mt5.shutdown()
                 snapshot.update(m29_structural_stop=order.stop,
                     m29_fixed_loss_limit_usd=financial_limit, m29_applied_stop=request["sl"], stop=request["sl"])
                 order = replace(order, stop=float(request["sl"]), plan_snapshot=snapshot)
+            from application.real_one_tick_target import adjust_request
+            original_tp = request.get("tp")
+            request = adjust_request(
+                self, order, request, tick,
+                enabled=os.getenv("TRADERIA_REAL_TP_ONE_TICK") == "1",
+            )
+            if request.get("tp") != original_tp:
+                snapshot = dict(order.plan_snapshot or {})
+                snapshot["real_one_tick_tp"] = {"original": original_tp, "applied": request["tp"]}
+                order = replace(order, plan_snapshot=snapshot)
             order_check = self._order_check(request)
             if order_check is not None and not self._order_check_passed(order_check):
                 result = ExecutionResult(

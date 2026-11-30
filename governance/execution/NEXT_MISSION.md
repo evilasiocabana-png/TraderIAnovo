@@ -589,3 +589,9 @@ Pedido explicito do usuario: retirar TraderIAVisualSignals de todos os graficos 
 Exportacao de dados e gestao operacional Python preservadas: a rota legada de exportacao tambem aciona Position Manager, portanto nao foi desligada para uma mudanca de apresentacao. Indicador preserva exportacao nativa quando instalado explicitamente. Nenhuma ordem enviada ou modificada pelo agente.
 
 Compilacao MetaEditor: zero erros e zero avisos. Tres testes existentes e quatro subtestes aprovados. EX5 e fonte instalados somente no terminal Real; hashes da compilacao e instalacao iguais. Backup local em TEMP/traderia_visual_native_20261130_171649/backup_real. Demo nao alterada. Proximo acompanhamento: eventual reaplicacao manual deve respeitar padrao sem overlay; nao e necessario reiniciar robo ou terminal.
+
+## 2026-11-30 - Versionamento do TP Real um tick antecipado
+
+Usuario solicitou commit e push do ajuste local ja existente. Para novas entradas Real oriundas do despacho paralelo Demo, TRADERIA_REAL_TP_ONE_TICK=1 aproxima TP positivo em um trade_tick_size (BUY subtrai; SELL soma). Preserva Demo, entradas sem TP, posicoes existentes, alteracoes de ordens, lote e SL. Confere identidade, alvo-fonte, grade, spread e distancias minimas/stops/freeze; se nao validar, preserva request original. Plano registra alvo original e aplicado. Ativacao continua opt-in; este versionamento nao reinicia nem ativa executor.
+
+Validacao: 18 testes isolados com provider falso aprovados; diff sem erros de whitespace. Nenhuma ordem de teste enviada. Alteracoes de pesquisa e realized_equity_structure fora deste commit. Proximo acompanhamento: persistencia da ativacao em futuros reinicios depende do iniciador/configuracao utilizados.
