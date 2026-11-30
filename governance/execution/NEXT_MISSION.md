@@ -609,3 +609,9 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Bloqueio exclusivo existente do executor preservado contra duplicacao. Timeout exige inspecao, sem repetir automaticamente o reinicio.
 - Validacao: 37 testes passaram (dual MT5, gestao de saidas registradas e um tick); precheck no processo atual aprovado. Atalho local atualizado com backup temporario.
 - Executor em curso nao reiniciado pelo agente. Migracao depende da ativacao final pelo usuario; nao afirmar segundo plano ativo antes de verificar status novo.
+
+### 2026-11-30 - Migracao em segundo plano confirmada
+- Usuario executou a ativacao e fechou a janela do PowerShell.
+- Verificacao posterior, somente leitura: unico executor Real ativo; status atualizado em duas leituras sucessivas; ajuste de um tick e gestao RECORDED_SOURCE_EXITS_V1 confirmados no novo processo.
+- Registro de gestao de posicoes atualizado e log de erro do inicio em segundo plano vazio na verificacao.
+- Migracao operacional concluida; nao depende de manter a janela PowerShell aberta. TraderIA e terminais continuam necessarios.
