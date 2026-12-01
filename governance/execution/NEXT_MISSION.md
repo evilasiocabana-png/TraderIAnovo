@@ -635,3 +635,10 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Calculo mantem historico completo; parametros visuais fixados em pivos, confirmacao 1 e sensibilidade 1, como referencia das fontes M23. Curvas agregadas permanecem identificadas como descritivas, nao equivalem a referencia operacional por fonte e ativo.
 - Historico financeiro e regras de execucao preservados. Retirados controles de canais historicos e parametros de estudo divergentes.
 - Validacao de canais, pivos, esquema Vega e agrupamento por fonte executada; ganho de desempenho visual ainda requer medicao no navegador.
+
+### 2026-11-30 - Leitura de risco aguarda consulta concorrente com prazo total limitado
+- Diagnostico: logs MT5_READ_BUSY; consulta isolada de quatro posicoes respondeu em 0,55-0,56 s. Nao comprovada desconexao do terminal.
+- Leitura positions pode aguardar slot ate o prazo configurado, em vez do limite fixo de 1 s. Espera e subprocesso compartilham um unico deadline; dados vencidos continuam descartados e entrada bloqueada quando nao confirmada.
+- 12 testes passaram: prioridade operacional, cache vencido, recuperacao, orcamento restante e nao iniciar sonda apos prazo esgotado.
+- Painel anterior reiniciado com autorizacao; confirmada visualmente remocao dos blocos Real e texto de ultimo canal. Processo Real preservado. Retomada Demo confirmou falha de concorrencia e motivou este ajuste.
+- Validacao natural apos carregamento e latencia completa de reforcos ainda pendentes; nao equivalem aos testes unitarios.

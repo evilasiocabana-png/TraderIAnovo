@@ -572,9 +572,16 @@ mt5.shutdown()
             float(os.getenv("TRADERIA_MT5_EXECUTION_READ_TIMEOUT_SECONDS", "5")),
             1.0,
         )
-        with mt5_external_process_slot(timeout=min(timeout_seconds, 1.0)) as acquired:
+        # Risk reads may wait for an in-flight operational query, but queueing
+        # and the new native read share one deadline. Never use stale positions.
+        deadline = time.monotonic() + timeout_seconds
+        slot_timeout = timeout_seconds if action == "positions" else min(timeout_seconds, 1.0)
+        with mt5_external_process_slot(timeout=slot_timeout) as acquired:
             if not acquired:
                 return self._external_read_unavailable(action, "MT5_READ_BUSY", cached)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return self._external_read_unavailable(action, "MT5_READ_TIMEOUT", cached)
             try:
                 process = subprocess.Popen(
                     [sys.executable, "-c", code, json.dumps(request)],
@@ -583,7 +590,7 @@ mt5.shutdown()
                     text=True,
                     creationflags=creationflags,
                 )
-                stdout, _stderr = process.communicate(timeout=timeout_seconds)
+                stdout, _stderr = process.communicate(timeout=remaining)
             except (OSError, subprocess.TimeoutExpired) as exc:
                 if process is not None:
                     terminate_process_tree(process)

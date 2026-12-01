@@ -59,3 +59,39 @@ def test_fresh_read_recovers_after_busy(setup,monkeypatch):
     monkeypatch.setattr(module.subprocess,'Popen',lambda *a,**kw:process)
     assert provider._external_mt5_read('m29_sequence')['rows']==[3]
     assert provider.external_read_cache[key][0]==100
+
+def test_positions_queue_and_native_read_share_deadline(setup, monkeypatch):
+    from contextlib import contextmanager
+    provider, _ = setup
+    monkeypatch.setenv('TRADERIA_MT5_EXECUTION_READ_TIMEOUT_SECONDS', '5')
+    clock = [100.0]
+    monkeypatch.setattr(module.time, 'monotonic', lambda: clock[0])
+    @contextmanager
+    def slot(timeout):
+        assert timeout == 5
+        clock[0] += 2
+        yield True
+    monkeypatch.setattr(module, 'mt5_external_process_slot', slot)
+    process = Mock()
+    process.communicate.return_value = ('{"ok": true, "rows": []}', '')
+    monkeypatch.setattr(module.subprocess, 'Popen', Mock(return_value=process))
+    assert provider._external_mt5_read('positions')['ok']
+    process.communicate.assert_called_once_with(timeout=3)
+
+
+def test_expired_queue_budget_does_not_start_native_read(setup, monkeypatch):
+    from contextlib import contextmanager
+    provider, _ = setup
+    monkeypatch.setenv('TRADERIA_MT5_EXECUTION_READ_TIMEOUT_SECONDS', '5')
+    clock = [100.0]
+    monkeypatch.setattr(module.time, 'monotonic', lambda: clock[0])
+    @contextmanager
+    def slot(timeout):
+        clock[0] += 5
+        yield True
+    monkeypatch.setattr(module, 'mt5_external_process_slot', slot)
+    start = Mock()
+    monkeypatch.setattr(module.subprocess, 'Popen', start)
+    result = provider._external_mt5_read('positions')
+    assert result['ok'] is False and result['reason'] == 'MT5_READ_TIMEOUT'
+    start.assert_not_called()
