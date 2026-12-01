@@ -970,3 +970,9 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Snapshot de cerca de 159 MB, com grande volume em plan_snapshot; leitura isolada medida em 5,9 s. Investigacao da lentidao geral permanece aberta.
 - Endpoint local respondeu; endpoint publico recusou consulta sem sessao (403), sem comprovar indisponibilidade para usuario autenticado.
 - Nao reiniciado executor nem enviadas ordens. Validacao visual no navegador e carregamento da correcao ainda pendentes; horario de gravacao do snapshot nao prova sozinho atraso pois assinatura considera historico fechado.
+
+### 2026-11-30 - Relatorio sem blocos da conta Real
+- A pedido do usuario, removidas as quatro chamadas de renderizacao da curva Real no Relatorio (grafico principal e secoes por modelo/fonte, inclusive estados vazios).
+- Modulo de curva Real e historico preservados para futura aba especifica; nenhuma nova aba criada nesta etapa.
+- Validacao: sintaxe Python e diff aprovados. Nenhuma alteracao de execucao, ordens ou dados financeiros.
+- Removidas consultas/renderizacoes repetidas da Real nesta tela; ganho de desempenho e estado visual ainda nao medidos apos carregamento.
