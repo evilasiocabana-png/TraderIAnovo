@@ -629,3 +629,9 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Modulo de curva Real e historico preservados para futura aba especifica; nenhuma nova aba criada nesta etapa.
 - Validacao: sintaxe Python e diff aprovados. Nenhuma alteracao de execucao, ordens ou dados financeiros.
 - Removidas consultas/renderizacoes repetidas da Real nesta tela; ganho de desempenho e estado visual ainda nao medidos apos carregamento.
+
+### 2026-11-30 - Exibir somente ultimo canal no Relatorio
+- Usuario solicitou retirar canais historicos do desenho. Renderizador seleciona o segmento atual antes do recorte e desenha somente suas duas bordas e bases, sem substituir por canal antigo quando o atual acaba de formar.
+- Calculo mantem historico completo; parametros visuais fixados em pivos, confirmacao 1 e sensibilidade 1, como referencia das fontes M23. Curvas agregadas permanecem identificadas como descritivas, nao equivalem a referencia operacional por fonte e ativo.
+- Historico financeiro e regras de execucao preservados. Retirados controles de canais historicos e parametros de estudo divergentes.
+- Validacao de canais, pivos, esquema Vega e agrupamento por fonte executada; ganho de desempenho visual ainda requer medicao no navegador.

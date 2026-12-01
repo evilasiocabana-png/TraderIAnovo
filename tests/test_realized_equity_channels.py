@@ -60,14 +60,17 @@ def test_m23_m7_overlay_schema_and_last_three_table(monkeypatch):
     app._render_m23_source_structure('M7',results,reference_symbol='XAUUSD')
     spec = fake.vega_lite_chart.call_args.args[0]
     alt.LayerChart.from_dict(spec)
-    assert any((layer.get('encoding',{}).get('color',{}).get('legend') or {}).get('title')=='Canal (estudo)' for layer in spec['layer'])
+    assert any((layer.get('encoding',{}).get('color',{}).get('legend') or {}).get('title')=='Canal atual' for layer in spec['layer'])
     table = fake.dataframe.call_args_list[0].args[0]
     assert [r['Operacao'] for r in table] == [8,9,10]
     assert any(r['Fora consecutivos']==2 for r in table)
     assert not any(layer['mark']['type']=='rect' for layer in spec['layer'])
     assert any(layer['mark'].get('strokeDash') for layer in spec['layer'])
-    channel_layer = next(layer for layer in spec['layer'] if (layer.get('encoding',{}).get('color',{}).get('legend') or {}).get('title')=='Canal (estudo)')
-    assert len(channel_layer['data']['values']) <= 4
+    channel_layer = next(layer for layer in spec['layer'] if (layer.get('encoding',{}).get('color',{}).get('legend') or {}).get('title')=='Canal atual')
+    assert len(channel_layer['data']['values']) <= 2
+    from application.realized_equity_pivot_channels import analyze_pivot_channels
+    current = analyze_pivot_channels(results, confirmations=1, sensitivity=1.0)['segments'][-1]
+    assert all(r['anchor'] == current['anchor'] for r in channel_layer['data']['values'])
     assert len(spec['layer'][1]['data']['values']) == len(results)
     assert spec['layer'][0]['data']['values'][0]['previous_operation'] == 0
 

@@ -5575,20 +5575,13 @@ def _render_m23_source_structure(source, results, *, own_model=False, reference_
             st.info("Nenhuma operacao encerrada neste historico e periodo.")
         return
     with st.expander(f"Explorar trecho e leitura de estrutura — {source}", expanded=False):
-        show_channels = st.checkbox("Canais paralelos (estudo)", value=True,
-            key=f"equity_channels_all_v3_{panel_key}")
-        full_channel_history = st.checkbox("Historico completo dos canais", value=True,
-            key=f"equity_channels_full_v2_{panel_key}")
-        pivot_channels = True if canonical else st.checkbox("Canal por pivos confirmados", value=True,
-            key=f"equity_channels_pivots_all_v3_{panel_key}")
-        channel_window = 12 if canonical else st.select_slider("Janela do canal", options=[8, 12, 18], value=12,
-            key=f"equity_channel_window_{panel_key}")
-        from application.model29_m7_channel import CONFIRMATIONS as m7_confirmations
-        channel_confirmations = m7_confirmations if canonical else st.select_slider("Encerramentos fora para confirmar", options=[2, 3], value=2,
-            key=f"equity_channel_confirmations_v2_{panel_key}")
-        sensitivity = 1.0 if canonical else st.select_slider("Filtrar oscilacoes pequenas", options=[0.5, 1.0, 2.0], value=1.0,
-            format_func=lambda v: {0.5: "Mais detalhes", 1.0: "Intermediario", 2.0: "Movimentos maiores"}[v],
-            key=f"m23_structure_sensitivity_{panel_key}")
+        show_channels = True
+        full_channel_history = True
+        pivot_channels = True
+        channel_window = 12
+        channel_confirmations = 1
+        sensitivity = 1.0
+        st.caption("Somente o ultimo canal confirmado. O calculo preserva todos os encerramentos; canais anteriores nao sao desenhados.")
         if len(results)>1:
             first,last=st.slider("Trecho de operacoes", 1,len(results),(1,len(results)), key=f"m23_structure_range_{panel_key}_{len(results)}")
         else:
@@ -5646,12 +5639,14 @@ def _render_m23_source_structure(source, results, *, own_model=False, reference_
         from application.realized_equity_pivot_channels import analyze_pivot_channels
         channel_study = (analyze_pivot_channels(results, int(channel_confirmations), float(sensitivity))
             if pivot_channels else analyze_equity_channels(results, int(channel_window), int(channel_confirmations)))
-        channel_edges = channel_plot_rows(channel_study, first, last,
-            max_channels=None if full_channel_history else 2)
+        # Select the actual current segment before clipping: never substitute an
+        # older visible channel when the newest one was just confirmed.
+        current_channel_study = {**channel_study, "segments": channel_study["segments"][-1:]}
+        channel_edges = channel_plot_rows(current_channel_study, first, last, max_channels=1)
         visible_channel_start = min((r['start'] for r in channel_edges), default=last)
         if pivot_channels:
             from application.realized_equity_pivot_channels import pivot_anchor_plot_rows
-            anchors = pivot_anchor_plot_rows(channel_study, first, last)
+            anchors = pivot_anchor_plot_rows(current_channel_study, first, last)
             layers.append({"data":{"values":anchors},"mark":{"type":"rule","strokeWidth":1,"strokeDash":[4,4],"color":"#68717a","opacity":0.65},"encoding":{
                 "x":{"field":"start","type":"quantitative"},"x2":{"field":"end"},
                 "y":{"field":"begin","type":"quantitative"},"y2":{"field":"finish"},
@@ -5660,7 +5655,7 @@ def _render_m23_source_structure(source, results, *, own_model=False, reference_
             "x":{"field":"start","type":"quantitative"},"x2":{"field":"end"},
             "y":{"field":"begin","type":"quantitative"},"y2":{"field":"finish"},
             "opacity":{"field":"opacity","type":"quantitative","scale":None,"legend":None},
-            "color":{"field":"trend","type":"nominal","scale":{"domain":["Alta","Baixa","Lateral"],"range":["#16815d","#c44242","#777777"]},"legend":{"title":"Canal (estudo)"}},
+            "color":{"field":"trend","type":"nominal","scale":{"domain":["Alta","Baixa","Lateral"],"range":["#16815d","#c44242","#777777"]},"legend":{"title":"Canal atual"}},
             "tooltip":[{"field":"trend","title":"Canal"},{"field":"anchor","title":"Calculado apos operacao","type":"quantitative"}]}})
         layers.append({"data":{"values":[e for e in channel_study['events'] if max(first,visible_channel_start)<e['operation']<=last]},
             "mark":{"type":"point","shape":"diamond","filled":False,"size":120,"color":"#333333"},"encoding":{
@@ -5679,8 +5674,9 @@ def _render_m23_source_structure(source, results, *, own_model=False, reference_
         if pivot_channels:
             st.caption("Tracejado: pivos que ancoram o canal, conhecidos apenas na confirmacao. Linhas coloridas: projecao posterior; nao precisam tocar novos resultados.")
         method = "pivos confirmados" if pivot_channels else f"janela {channel_window}"
-        st.caption(f"Canal exibido: {method}; confirmacao {channel_confirmations}. Controles visuais nao alteram ordens. "
-            "O filtro operacional usa pivos confirmados da fonte original no M23, sensibilidade 1, no historico completo. O canal deste recorte pode diferir.")
+        st.caption("Ultimo canal calculado no historico completo, por pivos confirmados, confirmacao 1 e sensibilidade 1. "
+            "A referencia dos reforcos e a fonte original do M23 separada por ativo; curvas agregadas sao apenas descritivas. "
+            "O recorte visual nao recalcula o canal nem altera ordens.")
         if recent:
             st.dataframe([{"Operacao":r['operation'],"Resultado (US$)":round(r['net'],2),
                 "Acumulado (US$)":round(r['equity'],2),"Piso anterior":round(r['lower'],2),
