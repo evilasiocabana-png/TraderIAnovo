@@ -989,3 +989,8 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - 12 testes passaram: prioridade operacional, cache vencido, recuperacao, orcamento restante e nao iniciar sonda apos prazo esgotado.
 - Painel anterior reiniciado com autorizacao; confirmada visualmente remocao dos blocos Real e texto de ultimo canal. Processo Real preservado. Retomada Demo confirmou falha de concorrencia e motivou este ajuste.
 - Validacao natural apos carregamento e latencia completa de reforcos ainda pendentes; nao equivalem aos testes unitarios.
+
+### 2026-11-30 - Validacao natural apos ajuste da leitura
+- Processo do painel iniciado apos a correcao; novo ciclo Demo concluido as 22:33 BRT com AGUARDANDO_PLANO / SEM_GATILHO_VALIDO, sem M23_RISK_READ_ERROR nesse ciclo.
+- Navegador integrado confirmou Relatorio completo, ausencia dos blocos patrimoniais Real e legenda de ultimo canal.
+- Isto confirma recuperacao observada, nao ausencia de reincidencia nem latencia ate proxima entrada natural de reforco. Executor Real nao reiniciado.
