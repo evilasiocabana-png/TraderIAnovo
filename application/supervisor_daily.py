@@ -100,14 +100,17 @@ def _run():
         from application.report_source_channels import source_channel_groups
         from application.source_channel_gate import reconciled_results,channel_state
         from application.account_channel_continuity import seed_groups
+        from application.channel_health import geometry, curve_signature
         curves=source_channel_groups([SimpleNamespace(**x) for x in report.get('rows',[]) if x.get('operation_status')=='FECHADA/HISTORICO' and x.get('mt5_found')])
         differences=[]
-        for key in seed_groups(payload['account']):
+        channel_keys = set(seed_groups(payload['account'])) | {
+            f"{group['source'][1:]}/{group['symbol']}" for group in curves.values()}
+        for key in channel_keys:
             source,symbol=key.split('/');name=f'M{source} / {symbol}'
             if name not in curves:differences.append(name);continue
             native=reconciled_results(payload,int(source),symbol);shown=curves[name]['results'];ns=channel_state(native);rs=channel_state(shown)
-            if (len(native),ns['state'],ns['zone'],round(sum(x['net'] for x in native),2))!=(len(shown),rs['state'],rs['zone'],round(sum(x['net'] for x in shown),2)):differences.append(name)
-        record('Curvas patrimoniais',not differences,f'{len(curves)} curvas comparadas por fonte e ativo; {len(differences)} diferenças. Sem reconstruir metadados antigos.')
+            if curve_signature(native) != curve_signature(shown) or geometry(ns) != geometry(rs):differences.append(name)
+        record('Curvas patrimoniais',not differences,f'{len(channel_keys)} curvas comparadas por fonte e ativo; {len(differences)} diferenças. Sequência líquida, pivôs, limites, inclinação e permissão do último canal conferidos. Sem reconstruir metadados antigos.')
         # Group rejected attempts for evidence, rather than treating every rejection as a system fault.
         rejected=defaultdict(list);seen=set();cut=start-timedelta(days=1)
         for p in (log.with_name('execution_attempts.jsonl'),fallback_path(log.with_name('execution_attempts.jsonl'))):

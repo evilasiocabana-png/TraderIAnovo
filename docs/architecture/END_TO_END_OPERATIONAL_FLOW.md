@@ -689,3 +689,8 @@ e cancela pendencias dos demais ativos pertencentes ao robo.
 O provider bloqueia novas entradas nao BTC fora da janela, inclusive planos
 em fila; operacoes de protecao e fechamento nao sao barradas por essa agenda.
 Demo e Real autorizada usam a mesma regra, sem autorizar novas contas.
+
+
+## 2026-11-30 - Rastreio dos canais e referencia compacta do Relatorio
+
+Encerramentos da captura passiva Demo -> supervisor incremental por fonte/ativo -> snapshot compacto com sequencia e ultimo canal. Avaliacao Demo e revalidacao de reforco publicam recibos assincronos do calculo existente. A secao de canais do Relatorio usa a referencia recente com identidade/integridade confirmadas e publica recibo de consumo; quando indisponivel, exibe aviso de fallback para o Relatorio anterior. Sem conexao MT5 adicional ou mudanca nos gates de entrada. Auditoria horaria continua independente, comparando sequencia e geometria do Relatorio persistido. Contrato e limites: CHANNEL_HEALTH_TRACE.md.

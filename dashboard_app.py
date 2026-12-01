@@ -5376,9 +5376,12 @@ def _exibir_evolucao_patrimonial_mt5(report: object, rows: list[object]) -> None
     st.caption(model_ui_state(_load_persisted_mt5_operational_selections()).caption)
     # Source/asset channels must not combine unrelated equity curves.
     with st.expander("Canais das fontes do M23 — por ativo", expanded=False):
-        from application.report_source_channels import source_channel_groups
-        channel_groups = source_channel_groups(rows)
-        st.caption("Curvas completas dos encerramentos originais do M23, separadas por fonte e ativo. Transicao nao significa lateral confirmado; Formacao indica pivos insuficientes. Leitura descritiva, sem alterar entradas.")
+        from application.report_source_channels import source_channel_groups, current_source_channel_groups
+        channel_groups, reference_warning = current_source_channel_groups(audit=True)
+        if reference_warning:
+            st.warning(reference_warning)
+            channel_groups = source_channel_groups(rows, audit=True)
+        st.caption("Curvas dos encerramentos originais do M23, separadas por fonte e ativo. A referência recente do supervisor atualiza estes canais independentemente do relatório completo. Transicao nao significa lateral confirmado; Formacao indica pivos insuficientes. Leitura descritiva, sem alterar entradas.")
         st.dataframe([item["summary"] for item in channel_groups.values()], hide_index=True, use_container_width=True)
         if channel_groups:
             selected_channel = st.selectbox("Fonte e ativo para visualizar o canal", list(channel_groups), key="report_source_asset_channel")

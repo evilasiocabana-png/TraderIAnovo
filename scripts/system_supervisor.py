@@ -124,6 +124,8 @@ def observe():
                 valid=len(native)>=1 and len(native)==len(set(native)) and native==sorted(native)
                 and len(cached)>=200 and len(cached)==len(set(cached)) and cached==sorted(cached))
     observation['markets'] = markets
+    from application.channel_health import observe as observe_channels
+    observation['channel_health'] = observe_channels(saved, cfg, RUNTIME)
     try: observation['journal'] = journal()
     except Exception: observation['journal'] = dict(ok=False)
     try:

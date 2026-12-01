@@ -74,7 +74,7 @@ def m29_filter(state, source, symbol):
             'reason': f"M{source}/{symbol}: " + ('liberado por alta ou rompimento superior; aguarda rompimento inferior para bloquear' if allowed else 'sem alta/rompimento superior valido ou rompimento inferior registrado')}
 
 
-def reference_state(provider, symbol, source, store=None, *, route='M30'):
+def reference_state(provider, symbol, source, store=None, *, route='M30', audit_stage='demo_reference'):
     if str(getattr(provider.execution_account, "mode", "")) != "DEMO":
         raise ValueError("Filtro de reforco autorizado somente na Demo")
     payload = provider._external_mt5_read("m29_sequence", portable=os.getenv("MT5_PORTABLE", "0") == "1")
@@ -97,6 +97,8 @@ def reference_state(provider, symbol, source, store=None, *, route='M30'):
         db.execute("INSERT OR REPLACE INTO metadata VALUES (?,?)", (key, encoded(sorted(ids))))
     from application.gold_reinforcement_filter import apply_filter
     state = channel_state(rows)
+    from application.channel_health import record
+    record(account, source, symbol, state, stage=audit_stage, results=rows)
     return m29_filter(state, source, symbol) if route == 'M29' else apply_filter(state, int(source), symbol)
 
 
@@ -160,7 +162,7 @@ def order_error(provider, order):
         if str(provider.execution_account.mode) == 'REAL':
             from application.demo_real_follower import validation_error
             return validation_error(provider, order)
-        state = reference_state(provider, order.symbol, source, route=route)
+        state = reference_state(provider, order.symbol, source, route=route, audit_stage='demo_order_check')
         if state["blocked"]:
             return state.get("reason") or f"M{source}/{order.symbol}: canal de baixa no M23 suspende reforcos"
         if state.get("mode", "NORMAL") != p.get("reinforcement_mode", "NORMAL"):

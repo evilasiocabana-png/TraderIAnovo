@@ -8,7 +8,49 @@ from application.model23_source_summary import collect_realized_results
 from application.source_channel_gate import channel_state, SOURCES
 
 
-def source_channel_groups(rows):
+def current_source_channel_groups(*, path=None, now=None, audit=False):
+    """Small, fresh operational reference for display; no report/MT5 reload.
+
+    Returns an explicit unavailable reason instead of presenting stale evidence
+    as current. The hourly audit still reconciles the independent report rows.
+    """
+    from application.channel_health import ROOT, VERSION, calculation_version, record
+    from application.learning_store import digest
+    from application.system_supervisor import read_json, age
+    now = now or datetime.now(timezone.utc)
+    saved = read_json(path or ROOT/'.traderia/runtime/supervisor_channel_health.json')
+    account = saved.get('account') or {}
+    if (saved.get('version') != VERSION or
+        saved.get('calculation_version') != calculation_version() or
+        not 0 <= age(saved.get('updated_at'), now) <= 180 or
+        not 0 <= age(saved.get('evidence_at'), now) <= 180 or
+        str(account.get('login')) != str(os.getenv('TRADERIA_DEMO_ACCOUNT_LOGIN')) or
+        account.get('server') != os.getenv('TRADERIA_DEMO_ACCOUNT_SERVER') or
+        account.get('trade_mode') != 0 or not saved.get('groups')):
+        return {}, 'Referência operacional recente indisponível; canais abaixo usam o último Relatório e podem estar atrasados.'
+    output = {}
+    for key, group in sorted(saved['groups'].items()):
+        source, symbol = key.split('/')
+        native = group.get('results')
+        if group.get('error') or native is None or digest(native) != group.get('reference'):
+            return {}, 'Referência operacional incompleta; canais abaixo usam o último Relatório e podem estar atrasados.'
+        state = dict(group['geometry'], reference=group['reference'])
+        results = [dict(net=row['net'], ticket=row['id'],
+                        time=datetime.fromtimestamp(row['time']/1000, timezone.utc).isoformat(),
+                        letter='G' if row['net'] > 0 else 'P' if row['net'] < 0 else 'E') for row in native]
+        label = 'M'+source
+        output[f'{label} / {symbol}'] = dict(source=label, symbol=symbol, results=results,
+            summary={'Fonte':label, 'Ativo':symbol, 'Estrutura atual':state['state'],
+                     'Canal':(state['channel'] or {}).get('trend', 'Sem canal'),
+                     'Faixa':state['zone'], 'Encerramentos':len(results),
+                     'Ultimo encerramento':results[-1]['time'] if results else 'Sem encerramentos',
+                     'Saldo liquido':group['net']})
+        if audit:
+            record(account, int(source), symbol, state, stage='report', results=native)
+    return output, ''
+
+
+def source_channel_groups(rows, *, audit=False):
     groups = defaultdict(list)
     from application.account_channel_continuity import seed_groups
     seeds = seed_groups(dict(login=os.getenv('TRADERIA_DEMO_ACCOUNT_LOGIN'),
@@ -57,6 +99,11 @@ def source_channel_groups(rows):
         if not results:
             continue
         state = channel_state(results)
+        if audit:
+            from application.channel_health import record
+            record(dict(login=os.getenv('TRADERIA_DEMO_ACCOUNT_LOGIN'),
+                        server=os.getenv('TRADERIA_DEMO_ACCOUNT_SERVER')),
+                   number, symbol, state, stage='report', results=results)
         source = f"M{number}"
         output[f"{source} / {symbol}"] = dict(source=source, symbol=symbol, results=results,
             summary={"Fonte":source,"Ativo":symbol,"Estrutura atual":state["state"],

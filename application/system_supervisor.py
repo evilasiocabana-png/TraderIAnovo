@@ -97,6 +97,11 @@ def assess(observation, previous=None, now=None):
     rows.append(check('Janelas e candles', market_status,
         'Janelas válidas e alinhadas ao MT5.' if market_status == 'OK' else
         'Divergência ou leitura incompleta: ' + ', '.join(sorted(set(lagging + unknown))), critical=not observation.get('markets')))
+    if 'channel_health' in observation:
+        health = observation['channel_health']
+        rows.append(check('Canais patrimoniais — atualização e referência',
+            health.get('status', 'PENDING'), health.get('explanation', 'Aguardando evidência.'),
+            action='Rastreio passivo; não reinicia processos nem altera regras ou ordens.', critical=False))
     if no_quotes:
         rows.append(check('Cotação e sessão dos ativos', 'PENDING',
             'Sem novo tick entre consultas também no terminal: ' + ', '.join(no_quotes) + '. Não foi interpretado como falha de cache; sessão requer confirmação.'))
@@ -173,6 +178,27 @@ def render(st):
             st.caption('Checado: '+row['checked']+' | Erro: '+row['error']+' | Corrigido: '+row['corrected']+' | Ação: '+row['action'])
         for action in state.get('actions', []):
             st.info(action)
+        health = read_json(RUNTIME/'supervisor_channel_health.json')
+        if health.get('groups'):
+            with st.expander('Canais por modelo e ativo — etapas verificadas', expanded=False):
+                st.caption('Compara o último canal, incluindo pivôs e limites. Sem novo histórico, reutiliza o cálculo. '
+                           'Uma etapa pendente pode significar que ainda não houve candidato ou nova consulta do Relatório. '
+                           'Referência conferida não confirma envio de ordem.')
+                stage_names = {'demo_reference':'Avaliação Demo', 'demo_order_check':'Verificação de reforço',
+                               'report':'Cálculo do Relatório'}
+                labels = {'OK':'Conferido', 'PENDING':'Aguardando evidência', 'FAIL':'Divergência'}
+                table = []
+                for key, item in sorted(health['groups'].items()):
+                    source, symbol = key.split('/')
+                    row = {'Modelo': 'M'+source, 'Ativo':symbol, 'Encerramentos':item.get('closed'),
+                           'Canal':(item.get('geometry', {}).get('channel') or {}).get('trend', 'Sem canal')}
+                    for stage, name in stage_names.items():
+                        row[name] = labels.get(item.get('stages', {}).get(stage, {}).get('status'), 'Aguardando evidência')
+                    row['Diagnóstico'] = item.get('error', '') or '; '.join(
+                        name+': '+item['stages'][stage]['reason'] for stage, name in stage_names.items()
+                        if item.get('stages', {}).get(stage, {}).get('status') == 'FAIL')
+                    table.append(row)
+                st.dataframe(table, hide_index=True, use_container_width=True)
         hourly = read_json(RUNTIME/'supervisor_daily.json')
         for row in hourly.get('checks', []):
             show = {'OK':st.success, 'FAIL':st.error, 'PENDING':st.warning}.get(row['status'], st.warning)

@@ -994,3 +994,15 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Processo do painel iniciado apos a correcao; novo ciclo Demo concluido as 22:33 BRT com AGUARDANDO_PLANO / SEM_GATILHO_VALIDO, sem M23_RISK_READ_ERROR nesse ciclo.
 - Navegador integrado confirmou Relatorio completo, ausencia dos blocos patrimoniais Real e legenda de ultimo canal.
 - Isto confirma recuperacao observada, nao ausencia de reincidencia nem latencia ate proxima entrada natural de reforco. Executor Real nao reiniciado.
+
+
+### 2026-11-30 - Rastreio leve dos canais patrimoniais
+- Missao 20261130_CHANNEL_HEALTH_TRACE, autorizada pelo usuario. Supervisor passivo acompanha referencias por fonte/ativo, invalida apenas historico alterado ou versao do calculo e compara pivos, limites, inclinacao, estado, zona e permissao do ultimo canal.
+- Recibos assincronos dos calculos ja existentes na avaliacao Demo, revalidacao de reforcos e secao de canais do Relatorio. Pendencia nao vira sucesso nem falha inventada; ausencia de candidato pode manter etapa sem evidencia. Sem novas leituras MT5, ordens, bloqueios ou reparos automaticos por divergencia de canal.
+- Auditoria horaria ampliada para sequencia liquida completa e geometria, preservando conciliacao independente do Relatorio. Executor Real e regras operacionais preservados.
+- Validacao final: 167 testes passaram. Com 27 grupos, conferencia inicial entre 0,96 e 1,48 s; repeticao sem alteracao entre 78 e 235 ms, zero canais recalculados. Custos de auditoria; nao representam latencia ate entrada.
+- Rastreio detectou tres curvas do Relatorio com um encerramento atrasado (M10/M18/M20 XAUUSD). Secao por fonte/ativo passa a usar referencia operacional compacta e recente do supervisor, com aviso explicito e fallback historico quando indisponivel. Leitura/preparo dos 27 grupos ~57 ms, snapshot ~573 KB; relatorio completo e seus totais mantem ciclo proprio. Nao e validacao visual de todos os graficos.
+- Contrato: docs/architecture/CHANNEL_HEALTH_TRACE.md. Runtime local permanece fora do Git; pesquisas anteriores nao entram nesta missao.
+
+- Ativacao confirmada em 2026-11-30 por volta de 23:10 BRT: supervisor agendado e novo painel produzindo recibos; 27/27 grupos do calculo da secao de canais correspondem a referencia atual, sem divergencias. Demo concluiu ciclo posterior ao reinicio; executor Real original permaneceu ativo com TP um tick e gestao de saidas registrados. Selecao e estado online preservados byte a byte.
+- Etapas sem candidato natural continuam PENDING; nenhuma entrada foi provocada para validar a trilha. Nao foi possivel inspecionar visualmente via CUA (timeout de service_info); confirmacao por recibos reais do processo da pagina, supervisor e estados de runtime. Latencia total da pagina/entrada nao foi medida.
