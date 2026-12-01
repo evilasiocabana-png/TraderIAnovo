@@ -83,3 +83,27 @@ def test_management_failure_prevents_new_entries(monkeypatch):
     with pytest.raises(RuntimeError, match='management unavailable'):
         worker.cycle(service, mt5)
     service._demo_real_follower.run.assert_not_called()
+
+
+def test_real_status_reports_demo_policy_without_extra_equity_gate(monkeypatch):
+    from scripts import run_additional_real as worker
+    from application.demo_real_follower import ENTRY_POLICY
+    from tests.test_mt5_real_execution_account import MT5RealAccountTest
+    mt5, _, _ = MT5RealAccountTest().real()
+    service=Mock()
+    service._evaluate_model23_risk_gate.return_value=None
+    service._evaluate_model29_risk_gate.return_value=None
+    service._demo_real_follower.run.return_value={'status':'FOLLOW_WAITING_DEMO'}
+    monkeypatch.setattr('core.mt5_execution_account.MT5ExecutionAccount.rejection',lambda *a:None)
+    monkeypatch.setattr(worker,'real_control_allows',lambda **k:True)
+    monkeypatch.setattr(worker,'synchronize_inputs',lambda:None)
+    monkeypatch.setattr(worker,'apply_models',lambda s:None)
+    monkeypatch.setattr(worker,'read_json',lambda p:{'online':True})
+    monkeypatch.setenv('TRADERIA_WEEKLY_ROBOT_SCHEDULE_ENABLED','0')
+    monkeypatch.setenv('TRADERIA_REAL_TP_ONE_TICK','1')
+    result=worker.cycle(service,mt5)
+    assert result['real_entry_policy']==ENTRY_POLICY
+    assert result['real_equity_entry_filter']=='DISABLED_FOLLOW_DEMO'
+    assert result['real_tp_one_tick'] is True
+    assert result['source_exit_management']=='RECORDED_SOURCE_EXITS_V1'
+    service.manage_mt5_open_execution_positions.assert_called_once()

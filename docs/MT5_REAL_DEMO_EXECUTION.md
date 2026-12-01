@@ -58,3 +58,26 @@ Os nomes legados Demo de classes e arquivos foram preservados.
 Testes usam MT5 simulado, sem envio de ordens reais. Resultado de teste
 nao comprova rentabilidade nem homologacao na corretora. As qualificacoes
 estatisticas de padroes do M28 nao mudam com a selecao de conta Real.
+
+
+## Politica ativa em 2026-12-01: decisao Demo paralela, sem segundo filtro patrimonial
+
+A rota independente da Real consome a decisao validada pela Demo imediatamente
+antes do envio ao broker Demo, sem aguardar sua resposta. O filtro patrimonial
+adicional da Real foi retirado por autorizacao do usuario. As regras da Demo,
+inclusive os criterios M29 de canal/transicao para reforcos, nao foram alteradas.
+O modulo real_equity_entry_gate permanece apenas como legado, fora dessa rota.
+
+A ordem Real registra real_entry_policy=DEMO_VALIDATED_PARALLEL_NO_EXTRA_EQUITY_V2
+e real_additional_equity_filter=false. O status publica a mesma politica e
+real_equity_entry_filter=DISABLED_FOLLOW_DEMO. Prova de origem e conteudo, TTL de
+3 s, reserva antes do envio, conciliacao de resultados incertos e mapeamento de
+pares continuam obrigatorios. Entradas historicas filtradas nao sao recuperadas.
+
+Permanecem os lotes e objetivo financeiro proprios da Real, TP um tick mais
+proximo quando aplicavel, stop e gestao de saidas registradas por modelo. Sem TP
+individual nao se inventa alvo. Identidade da conta, margem, agenda, limites de
+posicoes e demais verificacoes locais ainda podem impedir um envio; paralelismo
+nao promete execucao identica pelas corretoras. Nao sao recalculados sinais de
+entrada na Real. Validacao: 253 testes e dois subtestes em checkout isolado,
+incluindo idempotencia, expiracao, saidas, sizing, um tick e despacho paralelo.

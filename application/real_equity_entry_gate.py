@@ -1,4 +1,4 @@
-"""Real-only entry permission from recent passive Demo equity evidence.
+"""Legacy extra Real equity gate; not used by the active parallel follower.
 
 No MT5 connection, no mutation of Demo decisions or positions. Reuse calculations
 within the same observation; missing evidence always blocks new Real entries.

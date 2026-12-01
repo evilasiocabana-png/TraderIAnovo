@@ -1,4 +1,4 @@
-"""Real follows fresh, natively confirmed Demo entries. Never replays old orders.
+"""Real consumes fresh Demo-validated parallel decisions. Never replays old orders.
 
 Reads existing passive evidence only; no additional connection to the Demo MT5.
 The Real provider retains account, schedule, margin, stop and duplicate guards.
@@ -16,9 +16,9 @@ from core.jsonl_tail import read_last_text_lines
 from core.real_account_sizing import real_entry_volume
 from domain.contracts.execution_order import ExecutionOrder
 from application.operational_audit import event, fallback_path
-from application.real_equity_entry_gate import evaluate as equity_permission
 
 MAX_AGE = 120
+ENTRY_POLICY = 'DEMO_VALIDATED_PARALLEL_NO_EXTRA_EQUITY_V2'
 
 
 def utcnow():
@@ -90,7 +90,9 @@ def make_order(record, pair_ticket=None):
     data['quantity'] = real_entry_volume(data['operational_model'])
     snapshot = data.get('plan_snapshot') or {}
     params = snapshot.setdefault('stop_management_parameters', {})
+    params.pop('real_equity_gate', None)
     params.update(execution_volume=data['quantity'], full_exit_usd=100.0,
+                  real_entry_policy=ENTRY_POLICY, real_additional_equity_filter=False,
                   demo_follow_attempt=record['attempt_id'], demo_follow_ticket=record['result']['ticket'])
     if params.get('m23_m29_pair_original_ticket'):
         if not pair_ticket:
@@ -107,9 +109,6 @@ def validation_error(provider, order):
         return 'Real aguarda entrada Demo confirmada; decisao independente bloqueada.'
     try:
         proof(context['record'])
-        gate = equity_permission(context['record'])
-        if not gate['allowed']:
-            return gate['reason']
     except (ValueError, KeyError, OSError, TypeError) as exc:
         return 'Referencia Demo indisponivel: ' + str(exc)
     return None
@@ -167,15 +166,6 @@ class DemoRealFollower:
                     continue
                 try:
                     proof(record)
-                    gate = equity_permission(record)
-                    if not gate['allowed']:
-                        db.execute('INSERT INTO deliveries VALUES (?,?,?,?,?,?,?,?)',
-                            (record['attempt_id'], record['result']['ticket'], 'FILTERED', None,
-                             '', record['order']['symbol'], utcnow().isoformat(), json.dumps(gate)))
-                        db.commit()
-                        event('Filtro patrimonial Real', 'CONFIRMADO', gate['reason'], details=gate)
-                        outcomes.append(gate['reason'])
-                        continue
                     params = (record['order'].get('plan_snapshot') or {}).get('stop_management_parameters') or {}
                     pair = params.get('m23_m29_pair_original_ticket')
                     if pair and record.get('parallel'):
@@ -184,7 +174,6 @@ class DemoRealFollower:
                     else:
                         mapped = db.execute("SELECT real_ticket FROM deliveries WHERE source_ticket=? AND state IN ('ACCEPTED','RECONCILED')", (pair,)).fetchone() if pair else None
                     order = make_order(record, mapped[0] if mapped else None)
-                    order.plan_snapshot['stop_management_parameters']['real_equity_gate'] = gate
                 except (ValueError, KeyError, OSError, TypeError) as exc:
                     outcomes.append(str(exc))
                     if record.get('parallel') and (utcnow()-stamp).total_seconds() > 3:
