@@ -37,3 +37,20 @@ def test_cutover_excludes_stale_report_even_with_different_close_time(monkeypatc
     row=SimpleNamespace(mt5_time='2026-11-02T09:00:00+00:00')
     out=source_channel_groups([row])['M8 / XAUUSD']
     assert out['summary']['Encerramentos']==1
+
+def test_cutover_ignores_unconfirmed_rows_without_time_but_rejects_invalid_closed_row(monkeypatch, tmp_path):
+    import json
+    import pytest
+    from application import account_channel_continuity
+    cfg = tmp_path / 'config.json'
+    cfg.write_text(json.dumps({'report_cutover_utc': '2026-11-03T15:33:26+00:00'}))
+    monkeypatch.setattr(account_channel_continuity, 'CONFIG', cfg)
+    monkeypatch.setattr(account_channel_continuity, 'seed_groups', lambda account: {'8/XAUUSD': [dict(id='old:1', time=1793620000000, net=9)]})
+    def row(**changes):
+        fields = dict(operational_model='MODELO_23_BASKET_ACCUMULATOR_SOURCE_M8', symbol='XAUUSD', mt5_found=True, operation_status='FECHADA/HISTORICO', mt5_time='N/D')
+        fields.update(changes)
+        return SimpleNamespace(**fields)
+    excluded = [row(mt5_found=False), row(operation_status='ABERTA'), row(operational_model='MODELO_29')]
+    assert source_channel_groups(excluded)['M8 / XAUUSD']['summary']['Encerramentos'] == 1
+    with pytest.raises(ValueError, match='Horario do Relatorio invalido'):
+        source_channel_groups([row()])

@@ -21,6 +21,11 @@ def source_channel_groups(rows):
         number, symbol = key.split('/', 1)
         groups[(int(number), symbol)]
     for row in rows:
+        match = re.fullmatch(r"MODELO_23_BASKET_ACCUMULATOR_SOURCE_M(\d+)", str(getattr(row, 'operational_model', '')))
+        if not match or int(match[1]) not in SOURCES:
+            continue
+        if not row.mt5_found or row.operation_status != "FECHADA/HISTORICO":
+            continue
         if cutover is not None:
             # Report timestamps can be entry times, unlike the realized seed's close times.
             # Pre-migration rows belong to the archived period, never add them again.
@@ -29,11 +34,6 @@ def source_channel_groups(rows):
                     continue
             except (ValueError, TypeError):
                 raise ValueError('Horario do Relatorio invalido para continuidade')
-        match = re.fullmatch(r"MODELO_23_BASKET_ACCUMULATOR_SOURCE_M(\d+)", str(row.operational_model))
-        if not match or int(match[1]) not in SOURCES:
-            continue
-        if not row.mt5_found or row.operation_status != "FECHADA/HISTORICO":
-            continue
         groups[(int(match[1]), row.symbol)].append(row)
     output = {}
     for (number, symbol), group in sorted(groups.items()):

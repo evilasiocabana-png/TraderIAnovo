@@ -539,3 +539,11 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Verificacao posterior, somente leitura: unico executor Real ativo; status atualizado em duas leituras sucessivas; ajuste de um tick e gestao RECORDED_SOURCE_EXITS_V1 confirmados no novo processo.
 - Registro de gestao de posicoes atualizado e log de erro do inicio em segundo plano vazio na verificacao.
 - Migracao operacional concluida; nao depende de manter a janela PowerShell aberta. TraderIA e terminais continuam necessarios.
+
+### 2026-11-30 - Correcao da montagem de canais do Relatorio
+- Reproduzido ValueError na continuidade: registros sem horario N/D eram validados antes da selecao das fontes M23 e encerramentos confirmados.
+- Filtro de fonte e encerramento movido antes da validacao temporal. Encerramento elegivel com horario invalido continua falhando explicitamente; nao inventa nem descarta silenciosamente evidencia relevante.
+- 11 testes passaram; leitura offline do snapshot real montou 27 grupos em 0,82 s apos a correcao.
+- Snapshot de cerca de 159 MB, com grande volume em plan_snapshot; leitura isolada medida em 5,9 s. Investigacao da lentidao geral permanece aberta.
+- Endpoint local respondeu; endpoint publico recusou consulta sem sessao (403), sem comprovar indisponibilidade para usuario autenticado.
+- Nao reiniciado executor nem enviadas ordens. Validacao visual no navegador e carregamento da correcao ainda pendentes; horario de gravacao do snapshot nao prova sozinho atraso pois assinatura considera historico fechado.
