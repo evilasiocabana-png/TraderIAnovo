@@ -2,3 +2,4 @@ streamlit
 duckdb
 MetaTrader5
 numpy
+psutil

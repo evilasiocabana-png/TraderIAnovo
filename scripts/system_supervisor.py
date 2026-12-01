@@ -132,6 +132,9 @@ def observe():
         with urllib.request.urlopen('http://127.0.0.1:8532/_stcore/health', timeout=4) as response:
             observation['server_ok'] = response.status == 200
     except Exception: observation['server_ok'] = False
+    from application.supervisor_memory import observe as observe_memory
+    observation['memory'] = observe_memory(ROOT, cycle_at=observation.get('cycle', {}).get('updated_at'),
+        server_ok=observation['server_ok'], previous=read_json(STATE).get('memory'))
     return observation
 
 

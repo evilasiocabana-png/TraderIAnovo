@@ -15,12 +15,53 @@ $LogPath = Join-Path $RuntimeDir "streamlit_ram_guard.jsonl"
 $LastHealthyLogAt = [datetime]::MinValue
 $ConsecutiveHealthFailures = 0
 $TrackedProcessId = 0
+$GuardStatePath = Join-Path $RuntimeDir 'streamlit_ram_guard_state.json'
+$GuardStartedAt = (Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o')
+$LastCompletedAt = $null
+$RecoveryAttempt = $null
+try {
+    if (Test-Path -LiteralPath $GuardStatePath) {
+        $RecoveryAttempt = (Get-Content -LiteralPath $GuardStatePath -Raw | ConvertFrom-Json).recovery_attempt
+    }
+} catch { }
 $Mutex = New-Object System.Threading.Mutex(
     $false,
     "Local\TraderIANovoRamGuard_$Port"
 )
 if (-not $Mutex.WaitOne(0)) {
     exit 0
+}
+
+function Write-GuardState {
+    param([string]$Phase)
+    $state = [ordered]@{
+        version = 1
+        updated_at = [datetime]::UtcNow.ToString('o')
+        guard_pid = $PID
+        guard_started_at = $GuardStartedAt
+        phase = $Phase
+        last_completed_at = $script:LastCompletedAt
+        memory_limit_mb = $MemoryLimitMB
+        check_interval_seconds = $CheckIntervalSeconds
+        tracked_process_id = $script:TrackedProcessId
+        recovery_attempt = $script:RecoveryAttempt
+    }
+    try {
+        New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null
+        $temporaryState = "$GuardStatePath.$PID.new"
+        $state | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $temporaryState -Encoding UTF8 -ErrorAction Stop
+        Move-Item -LiteralPath $temporaryState -Destination $GuardStatePath -Force -ErrorAction Stop
+    } catch { }
+}
+
+function Record-RecoveryAttempt {
+    param([string]$Reason, [int]$PreviousProcessId = 0)
+    $script:RecoveryAttempt = [ordered]@{
+        attempted_at = [datetime]::UtcNow.ToString('o')
+        reason = $Reason
+        previous_process_id = $PreviousProcessId
+    }
+    Write-GuardState -Phase 'RECOVERING'
 }
 
 function Write-GuardLog {
@@ -166,6 +207,7 @@ function Invoke-GuardCycle {
         return
     }
     if ($processes.Count -eq 0) {
+        Record-RecoveryAttempt -Reason 'not_running'
         Write-GuardLog -Event "not_running" -Payload @{ port = $Port }
         Start-TraderIAStreamlit
         return
@@ -182,6 +224,7 @@ function Invoke-GuardCycle {
         if ($script:ConsecutiveHealthFailures -lt $HealthFailureThreshold) {
             return
         }
+        Record-RecoveryAttempt -Reason 'health_failures' -PreviousProcessId $processes[0].ProcessId
         foreach ($proc in $processes) {
             Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
         }
@@ -199,6 +242,7 @@ function Invoke-GuardCycle {
     }
     foreach ($proc in $processes) {
         if ([double]$proc.WorkingSetMB -ge $MemoryLimitMB) {
+            Record-RecoveryAttempt -Reason 'memory_limit' -PreviousProcessId $proc.ProcessId
             Write-GuardLog -Event "memory_limit_reached" -Payload $proc
             Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
             $script:TrackedProcessId = 0
@@ -216,7 +260,10 @@ function Invoke-GuardCycle {
 
 try {
     do {
+        Write-GuardState -Phase 'CHECKING'
         Invoke-GuardCycle
+        $script:LastCompletedAt = [datetime]::UtcNow.ToString('o')
+        Write-GuardState -Phase 'COMPLETED'
         if ($Once) {
             break
         }

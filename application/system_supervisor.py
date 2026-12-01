@@ -109,6 +109,9 @@ def assess(observation, previous=None, now=None):
         rows.append(check('Painel', 'FAIL', 'O painel não respondeu à verificação.', critical=False))
     else:
         rows.append(check('Painel', 'OK', 'Servidor respondeu. Resultado independente da saúde do ciclo.'))
+    for item in observation.get('memory', {}).get('checks', []):
+        rows.append(check(item['name'], item['status'], item['explanation'], critical=False,
+            action='Supervisão de memória; limite e recuperação continuam sob a proteção existente.'))
     daily = observation.get('daily', {})
     rows.append(check('Auditoria horária', 'OK' if daily.get('ok') and 0 <= age(daily.get('finished_at'), now) < 75*60 else 'FAIL' if daily.get('status') == 'FAIL' else 'PENDING',
         daily.get('summary') or 'Ainda não há auditoria horária recente confirmada. Não equivale à checagem de um minuto.'))
@@ -117,6 +120,7 @@ def assess(observation, previous=None, now=None):
     return dict(updated_at=now.isoformat(), status=status, checks=rows, block_entries=blocked,
                 blocked_symbols=sorted(set(blocked_symbols)), markets=observation.get('markets', {}),
                 cycle_updated_at=observation.get('cycle', {}).get('updated_at'), operating=operating,
+                memory=observation.get('memory', {}),
                 actions=[], next_check_seconds=60)
 
 
