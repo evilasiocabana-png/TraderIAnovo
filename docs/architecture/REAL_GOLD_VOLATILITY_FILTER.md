@@ -108,3 +108,9 @@ Testes incluem padrao desligado, compras/vendas, original/reforco, fronteira M5,
 pausa persistente, toque/ATR, rejeicao definitiva, saidas/SL/TP preservados,
 configuracao UI explicita e recusa de ativacao em executor antigo. Bateria
 ampliada isolada: 390 testes e 11 subtestes aprovados.
+
+### 2026-12-02 16:39 BRT - Ativacao solicitada, carregamento pendente
+- Usuario solicitou "Ative". Configuracao local do filtro salva com enabled=true e REAL_GOLD_CLOSED_M5_V1; runtime nao versionado.
+- Precheck do atalho aprovado, sem encerrar/iniciar processos. Executor atual PID 18240 ainda nao publica gold_volatility_filter: configuracao preparada NAO equivale a filtro ativo.
+- Proximo passo manual: executar TraderIA Real - Reiniciar com 1 tick e confirmar ATIVAR. Depois conferir novo processo, status recente, gold_volatility_filter.enabled=true, versao esperada e estado READY/PAUSED (DATA_UNAVAILABLE exige diagnostico). Confirmar tambem TP um tick e RECORDED_SOURCE_EXITS_V1.
+- Nenhuma ordem enviada, nenhum processo reiniciado e nenhum teste financeiro provocado. Painel atual ainda requer carregar a versao nova para exibir o formulario. Reversao da solicitacao: set_enabled(False), ou desmarcar e salvar no formulario atualizado.
