@@ -55,6 +55,24 @@ def evaluate(config, receipt, *, panel_pid=None, now=None):
                       'candidato; verificar continuidade do ciclo, sem assumir liberação atual.')
     state = receipt.get('state')
     if state == 'DATA_UNAVAILABLE' or receipt.get('error'):
+        if receipt.get('error') == 'Relogio/tick XAUUSD sem confirmacao recente':
+            quote = receipt.get('quote') or {}
+            detail = 'Idade do tick ainda não registrada por esta versão do processo Demo.'
+            try:
+                tick_age = float(quote['age_seconds'])
+                quote_age = now.timestamp() - float(quote['checked_at'])
+                if not math.isfinite(tick_age) or not 0 <= quote_age <= 180:
+                    raise ValueError('stale quote evidence')
+                detail = (f'Na leitura do ciclo Demo, idade estimada do tick: {tick_age:.1f} s; '
+                          'limite: 30 s. ' + ('Relógio incompatível; idade negativa não é cotação recente.'
+                                             if tick_age < 0 else ''))
+            except (KeyError, ValueError, TypeError, OverflowError):
+                pass
+            return result('FAIL', 'Cotação recente do ouro não confirmada; novas entradas XAUUSD '
+                          'retidas na Demo antes do envio paralelo à Real. Não é pausa por ATR. '
+                          + detail + ' Uma janela de 200 candles alinhada não comprova tick atual. '
+                          'Verificar sessão do ativo e fluxo nativo antes de diagnosticar falha de leitura; '
+                          'intervalo de negociação não se resolve reiniciando. Saídas existentes são independentes.')
         return result('FAIL', 'A Demo informou falha na evidência do filtro; o gate deve rejeitar novos sinais de ouro '
                       'antes de compartilhar. Verificar dados e registro; saídas existentes são independentes.')
     if receipt.get('enabled') is not True:

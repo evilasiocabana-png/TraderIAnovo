@@ -44,6 +44,22 @@ def fake_provider(rows, now):
                            get_recent_candles=Mock(return_value=rows))
 
 
+def test_quote_telemetry_reuses_cycle_read_and_does_not_bypass_stale_tick(tmp_path):
+    guard = enabled_guard(tmp_path)
+    now = BASE + 30 * 300
+    provider = fake_provider([bar(i) for i in range(30)], now - 420)
+    guard.refresh(provider, now=now)
+    assert guard.error == 'Relogio/tick XAUUSD sem confirmacao recente'
+    quote = guard.status()['quote']
+    assert quote['age_seconds'] == 420 and quote['max_age_seconds'] == 30
+    assert quote['checked_at'] == now
+    provider.mt5.symbol_info_tick.assert_called_once_with('XAUUSD')
+    provider.get_recent_candles.assert_not_called()
+    provider.mt5.symbol_info_tick.return_value.time = now + 2
+    guard.refresh(provider, now=now + 2)
+    assert guard.error is None and guard.status()['quote']['age_seconds'] == 0
+
+
 def test_exact_threshold_only_up_closed_candle_and_frozen_anchor():
     m = warmed()
     assert m.advance(bar(30, 100, 105, 99, 104)) == 'PAUSE'

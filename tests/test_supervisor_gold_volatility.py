@@ -152,3 +152,22 @@ def test_recovery_removes_current_error_only_after_verified_current_candle():
     receipt['error']='still broken'
     result=evaluate(cfg,receipt,panel_pid=12,now=NOW)
     assert result['status']=='FAIL' and result['corrected'] is None
+
+
+@pytest.mark.parametrize('quote,expected', [
+    ({'age_seconds': 420, 'checked_at': NOW.timestamp()}, '420.0 s'),
+    ({'age_seconds': -2, 'checked_at': NOW.timestamp()}, 'idade negativa'),
+    ({}, 'ainda não registrada'),
+    ({'age_seconds': 420, 'checked_at': NOW.timestamp()-181}, 'ainda não registrada'),
+    ({'age_seconds': float('nan'), 'checked_at': NOW.timestamp()}, 'ainda não registrada'),
+])
+def test_quote_failure_explains_freshness_without_claiming_session_or_atr_failure(quote, expected):
+    cfg, receipt = evidence('DATA_UNAVAILABLE')
+    receipt.update(error='Relogio/tick XAUUSD sem confirmacao recente', quote=quote,
+                   recovery={'status': 'CONFIRMED'})
+    result = evaluate(cfg, receipt, panel_pid=12, now=NOW)
+    assert result['status'] == 'FAIL' and result['corrected'] is None
+    assert expected in result['explanation']
+    assert 'Não é pausa por ATR' in result['explanation']
+    assert '200 candles' in result['explanation']
+    assert 'Verificar sessão' in result['explanation']

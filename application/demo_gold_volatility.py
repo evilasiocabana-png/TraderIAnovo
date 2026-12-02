@@ -150,6 +150,7 @@ class GoldVolatilityGuard:
         self.next_market = 0.0
         self.checkpoints = []
         self.recovery = {}
+        self.quote = {}
 
     def _restore(self):
         if not self.state_path.exists():
@@ -194,6 +195,7 @@ class GoldVolatilityGuard:
             if not force and not changed and now < self.next_market and not self.error:
                 self.next_check = min(self.next_check, self.next_market)
                 return
+            self.quote = {}
             account = provider.mt5.account_info()
             if (getattr(provider.execution_account, 'mode', None) != 'DEMO'
                     or str(getattr(account, 'login', '')) != self.config['login']
@@ -203,6 +205,10 @@ class GoldVolatilityGuard:
             tick = provider.mt5.symbol_info_tick('XAUUSD')
             stamp = float(getattr(tick, 'time', 0))
             offset = round((stamp - now) / 3600) * 3600
+            self.quote = dict(checked_at=now, broker_tick_time=stamp,
+                              inferred_offset_seconds=offset,
+                              age_seconds=now + offset - stamp, max_age_seconds=30,
+                              source='DEMO_CYCLE_MT5_TICK')
             if abs(offset) > 14 * 3600 or not 0 <= now + offset - stamp <= 30:
                 raise ValueError('Relogio/tick XAUUSD sem confirmacao recente')
             broker_now = now + offset
@@ -359,7 +365,7 @@ class GoldVolatilityGuard:
         return dict(version=VERSION, enabled=self.config['enabled'],
                     state='DATA_UNAVAILABLE' if self.error else 'DISABLED' if not self.config['enabled']
                     else 'PAUSED' if self.model and self.model.active else 'READY',
-                    error=self.error, recovery=dict(self.recovery), checked_at=self.checked,
+                    error=self.error, recovery=dict(self.recovery), quote=dict(self.quote), checked_at=self.checked,
                     periodic_checked_at=self.periodic_checked,
                     last_closed_m5_utc=(self.model.bars[-1]['time'] - self.offset
                         if self.model and self.model.bars and self.offset is not None else None),
