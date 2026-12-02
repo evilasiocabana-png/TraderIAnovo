@@ -36,7 +36,8 @@ try {
     Write-Host 'TraderIA Novo - executor da conta REAL (nao fecha a Demo nem o MetaTrader).'
     Write-Host 'Durante o reinicio, o TraderIA para brevemente de gerenciar a conta Real.'
     Write-Host 'Ao iniciar, o executor pode enviar ordens reais conforme a configuracao ja existente.'
-    $confirmation = [string](Read-Host 'Digite ATIVAR para migrar a Real para segundo plano, ou Enter para cancelar')
+    Write-Host 'Novas entradas originais e reforcos na Real exigirao permissao M29 da mesma fonte/ativo Demo.'
+    $confirmation = [string](Read-Host 'Digite ATIVAR para carregar a politica M29 na Real, ou Enter para cancelar')
     if ($confirmation.Trim() -ine 'ATIVAR') {
         Write-Host 'Cancelado. Nada foi alterado.'
         return
@@ -67,8 +68,10 @@ try {
             if ($running.ProcessId -ne $first.ProcessId -and
                 $confirmed.pid -eq $running.ProcessId -and
                 $confirmed.real_tp_one_tick -eq $true -and
+                $confirmed.real_entry_policy -eq 'DEMO_PARALLEL_M29_AUTHORIZED_SOURCE_V3' -and
+                $confirmed.real_equity_entry_filter -eq 'DEMO_M29_PERMISSION_REQUIRED' -and
                 $confirmed.source_exit_management -eq 'RECORDED_SOURCE_EXITS_V1') {
-                Write-Host 'CONFIRMADO: Real em segundo plano, um tick e saidas por modelo ativos.'
+                Write-Host 'CONFIRMADO: Real em segundo plano, filtro M29 por fonte/ativo, um tick e saidas por modelo ativos.'
                 Write-Host 'Pode fechar esta janela e a janela antiga. Mantenha MT5 e TraderIA funcionando.'
                 return
             }

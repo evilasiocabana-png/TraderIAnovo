@@ -16,9 +16,11 @@ from core.jsonl_tail import read_last_text_lines
 from core.real_account_sizing import real_entry_volume
 from domain.contracts.execution_order import ExecutionOrder
 from application.operational_audit import event, fallback_path
+from application.real_equity_entry_gate import evaluate as equity_permission
 
 MAX_AGE = 120
-ENTRY_POLICY = 'DEMO_VALIDATED_PARALLEL_NO_EXTRA_EQUITY_V2'
+ENTRY_POLICY = 'DEMO_PARALLEL_M29_AUTHORIZED_SOURCE_V3'
+ENTRY_FILTER = 'DEMO_M29_PERMISSION_REQUIRED'
 
 
 def utcnow():
@@ -85,14 +87,17 @@ def proof(record, now=None):
     return position
 
 
-def make_order(record, pair_ticket=None):
+def make_order(record, pair_ticket=None, *, permission=None):
+    permission = permission if permission is not None else equity_permission(record)
+    if permission.get('allowed') is not True:
+        raise ValueError(permission.get('reason') or 'Real aguarda permissao M29 da fonte/ativo Demo')
     data = copy.deepcopy(record['order'])
     data['quantity'] = real_entry_volume(data['operational_model'])
     snapshot = data.get('plan_snapshot') or {}
     params = snapshot.setdefault('stop_management_parameters', {})
-    params.pop('real_equity_gate', None)
     params.update(execution_volume=data['quantity'], full_exit_usd=100.0,
-                  real_entry_policy=ENTRY_POLICY, real_additional_equity_filter=False,
+                  real_entry_policy=ENTRY_POLICY, real_additional_equity_filter=True,
+                  real_equity_gate=copy.deepcopy(permission),
                   demo_follow_attempt=record['attempt_id'], demo_follow_ticket=record['result']['ticket'])
     if params.get('m23_m29_pair_original_ticket'):
         if not pair_ticket:
@@ -109,6 +114,17 @@ def validation_error(provider, order):
         return 'Real aguarda entrada Demo confirmada; decisao independente bloqueada.'
     try:
         proof(context['record'])
+        permission = equity_permission(context['record'])
+        if permission.get('allowed') is not True:
+            return permission.get('reason') or 'Real aguarda permissao M29 da fonte/ativo Demo'
+        params = (order.plan_snapshot or {}).get('stop_management_parameters') or {}
+        recorded = params.get('real_equity_gate') or {}
+        if (params.get('real_entry_policy') != ENTRY_POLICY
+                or params.get('real_additional_equity_filter') is not True
+                or recorded.get('allowed') is not True
+                or any(recorded.get(k) != permission.get(k)
+                       for k in ('version', 'source', 'symbol', 'reference'))):
+            return 'Permissao patrimonial Demo mudou; ordem Real aguarda nova decisao validada.'
     except (ValueError, KeyError, OSError, TypeError) as exc:
         return 'Referencia Demo indisponivel: ' + str(exc)
     return None
@@ -166,6 +182,17 @@ class DemoRealFollower:
                     continue
                 try:
                     proof(record)
+                    permission = equity_permission(record)
+                    if permission.get('allowed') is not True:
+                        reason = permission.get('reason') or 'Real aguarda permissao M29 da fonte/ativo Demo'
+                        db.execute('INSERT OR IGNORE INTO deliveries VALUES (?,?,?,?,?,?,?,?)',
+                            (record['attempt_id'],record['result']['ticket'],'FILTERED',None,'',
+                             record['order']['symbol'],utcnow().isoformat(),json.dumps(permission,ensure_ascii=False)))
+                        db.commit()
+                        outcomes.append(reason)
+                        event('Filtro patrimonial Real', 'BLOQUEADO', reason,
+                              details={'attempt_id':record['attempt_id'],**permission})
+                        continue
                     params = (record['order'].get('plan_snapshot') or {}).get('stop_management_parameters') or {}
                     pair = params.get('m23_m29_pair_original_ticket')
                     if pair and record.get('parallel'):
@@ -173,7 +200,7 @@ class DemoRealFollower:
                         mapped = db.execute("SELECT real_ticket FROM deliveries WHERE id=? AND state IN ('ACCEPTED','RECONCILED')", (source_id(pair),)).fetchone()
                     else:
                         mapped = db.execute("SELECT real_ticket FROM deliveries WHERE source_ticket=? AND state IN ('ACCEPTED','RECONCILED')", (pair,)).fetchone() if pair else None
-                    order = make_order(record, mapped[0] if mapped else None)
+                    order = make_order(record, mapped[0] if mapped else None, permission=permission)
                 except (ValueError, KeyError, OSError, TypeError) as exc:
                     outcomes.append(str(exc))
                     if record.get('parallel') and (utcnow()-stamp).total_seconds() > 3:

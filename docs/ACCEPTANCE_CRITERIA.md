@@ -196,3 +196,12 @@ Aceito quando:
 - nao executa Lab pesado, nao faz leitura MT5 adicional e nao envia ordem em teste;
 - testes de contrato, coexistencia das duas rotas, direcao, materializacao,
   volumes, Full Exit, SL movel e provider permanecem aprovados.
+
+
+## Politica Real em 2026-12-02: permissao M29 da Demo
+
+A nova politica exige permissao patrimonial M29 da mesma fonte/ativo para
+originais e reforcos enviados a Real. Demo preservada; sinais negados nao
+sao recuperados depois. TP um tick e gestao de saidas permanecem.
+Contrato e validacao: docs/architecture/REAL_M29_SOURCE_PERMISSION.md.
+Ativacao ainda pendente de reinicio confirmado com status V3.

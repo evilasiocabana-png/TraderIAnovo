@@ -669,3 +669,12 @@ posicoes e demais verificacoes locais ainda podem impedir um envio; paralelismo
 nao promete execucao identica pelas corretoras. Nao sao recalculados sinais de
 entrada na Real. Validacao: 253 testes e dois subtestes em checkout isolado,
 incluindo idempotencia, expiracao, saidas, sizing, um tick e despacho paralelo.
+
+
+## Politica Real em 2026-12-02: permissao M29 da Demo
+
+A nova politica exige permissao patrimonial M29 da mesma fonte/ativo para
+originais e reforcos enviados a Real. Demo preservada; sinais negados nao
+sao recuperados depois. TP um tick e gestao de saidas permanecem.
+Contrato e validacao: docs/architecture/REAL_M29_SOURCE_PERMISSION.md.
+Ativacao ainda pendente de reinicio confirmado com status V3.

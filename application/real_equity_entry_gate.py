@@ -1,4 +1,4 @@
-"""Legacy extra Real equity gate; not used by the active parallel follower.
+"""Real entry permission from the Demo M29 channel of the same source/asset.
 
 No MT5 connection, no mutation of Demo decisions or positions. Reuse calculations
 within the same observation; missing evidence always blocks new Real entries.
@@ -9,8 +9,8 @@ from datetime import datetime, timezone
 from core.dual_mt5 import PROJECT
 from application.source_channel_gate import SOURCES, reconciled_results, channel_state
 
-VERSION = 'REAL_DEMO_M29_PERMISSION_V1'
-MAX_AGE = 180
+VERSION = 'REAL_DEMO_M29_PERMISSION_V2'
+MAX_AGE = 60
 OBSERVATION = PROJECT / '.traderia/runtime/supervisor_observations/m29_sequence.json'
 CONFIG = PROJECT / '.traderia/runtime/supervisor_config.json'
 _cache = {}
