@@ -103,7 +103,7 @@ def test_real_status_reports_demo_policy_without_extra_equity_gate(monkeypatch):
     monkeypatch.setenv('TRADERIA_REAL_TP_ONE_TICK','1')
     result=worker.cycle(service,mt5)
     assert result['real_entry_policy']==ENTRY_POLICY
-    assert result['real_equity_entry_filter']=='DEMO_M29_PERMISSION_REQUIRED'
+    assert result['real_equity_entry_filter']=='DISABLED_FOLLOW_DEMO'
     assert result['real_tp_one_tick'] is True
     assert result['source_exit_management']=='RECORDED_SOURCE_EXITS_V1'
     service.manage_mt5_open_execution_positions.assert_called_once()

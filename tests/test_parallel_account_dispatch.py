@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from application import parallel_account_dispatch as p
 from application import demo_real_follower as f
-from tests.test_demo_real_follower import record,provider,permitted_demo_source
+from tests.test_demo_real_follower import record,provider
 
 
 @pytest.fixture
@@ -46,8 +46,12 @@ def test_parallel_does_not_wait_for_demo_response(bus,tmp_path):
 
 
 @pytest.mark.parametrize('source', ['M1','M2','M5','M7','M8','M10','M18','M20','M29'])
-def test_demo_decision_requires_m29_permission_and_preserves_contract(bus,tmp_path,monkeypatch,source):
+def test_demo_validated_decision_has_no_second_real_equity_veto(bus,tmp_path,monkeypatch,source):
+    from application import real_equity_entry_gate as legacy
     from domain.contracts.execution_order import ExecutionOrder
+    def forbidden(_):
+        raise AssertionError('Real must not recompute an extra equity permission')
+    monkeypatch.setattr(legacy,'evaluate',forbidden)
     follower=f.DemoRealFollower(tmp_path/'real.sqlite')
     real=provider()
     r=record('MODELO_23_BASKET_ACCUMULATOR_SOURCE_'+source)
@@ -61,8 +65,8 @@ def test_demo_decision_requires_m29_permission_and_preserves_contract(bus,tmp_pa
     params=order.plan_snapshot['stop_management_parameters']
     assert (order.side,order.stop,order.target)==('BUY',90,120)
     assert order.quantity==(.02 if source=='M29' else .01)
-    assert params['real_entry_policy']==f.ENTRY_POLICY and params['real_additional_equity_filter'] is True
-    assert params['real_equity_gate']['allowed'] is True and params['source_exit_model']=='SOURCE_EXIT'
+    assert params['real_entry_policy']==f.ENTRY_POLICY and params['real_additional_equity_filter'] is False
+    assert 'real_equity_gate' not in params and params['source_exit_model']=='SOURCE_EXIT'
     real._demo_follow_context={'record':p.records()[0],'order':asdict(order)}
     assert f.validation_error(real,order) is None
 

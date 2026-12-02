@@ -9,13 +9,6 @@ from domain.contracts.execution_order import ExecutionOrder
 from domain.contracts.execution_result import ExecutionResult
 
 
-@pytest.fixture(autouse=True)
-def permitted_demo_source(monkeypatch):
-    monkeypatch.setattr(f, 'equity_permission', lambda r: dict(
-        allowed=True,version='test',source='M5',symbol=r['order']['symbol'],
-        reference='demo-curve',reason='Demo M29 allowed'))
-
-
 def record(model="MODELO_23_BASKET_ACCUMULATOR_SOURCE_M5"):
     order=ExecutionOrder("BUY",.1,100,90,120,symbol="USDJPY",operational_model=model,plan_identity="fresh",plan_snapshot={"stop_management_parameters":{"reinforcement_reference":"demo-curve"}})
     return dict(attempt_id="one",timestamp=f.utcnow().isoformat(),order=asdict(order),result=dict(accepted=True,ticket=10))
@@ -56,7 +49,7 @@ def test_previously_filtered_entries_are_not_replayed_after_removing_gate(tmp_pa
         assert db.execute('SELECT state FROM deliveries').fetchone()[0] == 'FILTERED'
 
 
-def test_provider_rechecks_decision_proof_before_equity_permission(monkeypatch):
+def test_provider_rechecks_decision_proof_even_without_extra_equity_filter(monkeypatch):
     p=provider();r=record();o=f.make_order(r)
     p._demo_follow_context={'record':r,'order':asdict(o)}
     def expired(_): raise ValueError('Decisao paralela vencida')
@@ -147,26 +140,3 @@ def test_inconclusive_result_stops_batch(tmp_path,monkeypatch):
     assert x.run(p)['status']=='FOLLOW_UNCERTAIN'
     assert x.run(p)['status']=='FOLLOW_UNCERTAIN'
     assert p.submit_order.call_count==1
-
-
-@pytest.mark.parametrize('source',['M8','M29'])
-def test_denied_permission_filters_original_and_reinforcement_without_replay(tmp_path,monkeypatch,source):
-    x,r,p=setup(tmp_path,monkeypatch)
-    r['order']['operational_model']='MODELO_23_BASKET_ACCUMULATOR_SOURCE_'+source
-    monkeypatch.setattr(f,'equity_permission',lambda r:dict(allowed=False,reason='M8 blocked'))
-    x.run(p);p.submit_order.assert_not_called()
-    with x.connect() as db:assert db.execute('SELECT state FROM deliveries').fetchone()[0]=='FILTERED'
-    monkeypatch.setattr(f,'equity_permission',lambda r:dict(allowed=True,reference='new'))
-    x.run(p);p.submit_order.assert_not_called()
-
-
-@pytest.mark.parametrize('change',['denied','reference','source','symbol'])
-def test_provider_rechecks_permission_at_submission(monkeypatch,change):
-    r=record();p=provider();o=f.make_order(r)
-    p._demo_follow_context={'record':r,'order':asdict(o)}
-    monkeypatch.setattr(f,'proof',lambda r:{})
-    gate=dict(o.plan_snapshot['stop_management_parameters']['real_equity_gate'])
-    if change=='denied':gate.update(allowed=False,reason='lower break')
-    else:gate[change]='different'
-    monkeypatch.setattr(f,'equity_permission',lambda r:gate)
-    assert f.validation_error(p,o)

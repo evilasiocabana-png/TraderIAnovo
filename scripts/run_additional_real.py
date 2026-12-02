@@ -47,7 +47,7 @@ def cycle(service, mt5) -> dict:
     from core.mt5_execution_account import MT5ExecutionAccount
     from core.mt5_permissions import read_permissions, permissions_label
     from core.weekly_robot_schedule import weekly_robot_schedule_decision
-    from application.demo_real_follower import ENTRY_POLICY, ENTRY_FILTER
+    from application.demo_real_follower import ENTRY_POLICY
 
     permissions = read_permissions(mt5)
     account = mt5.account_info()
@@ -57,7 +57,7 @@ def cycle(service, mt5) -> dict:
         "login": getattr(account, "login", None),
         "server": getattr(account, "server", None),
         "balance": getattr(account, "balance", None),
-        "real_equity_entry_filter": ENTRY_FILTER,
+        "real_equity_entry_filter": "DISABLED_FOLLOW_DEMO",
         "real_entry_policy": ENTRY_POLICY,
         "source_exit_management": "RECORDED_SOURCE_EXITS_V1",
         "real_tp_one_tick": os.getenv("TRADERIA_REAL_TP_ONE_TICK") == "1",

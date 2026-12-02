@@ -197,11 +197,9 @@ Aceito quando:
 - testes de contrato, coexistencia das duas rotas, direcao, materializacao,
   volumes, Full Exit, SL movel e provider permanecem aprovados.
 
-
-## Politica Real em 2026-12-02: permissao M29 da Demo
-
-A nova politica exige permissao patrimonial M29 da mesma fonte/ativo para
-originais e reforcos enviados a Real. Demo preservada; sinais negados nao
-sao recuperados depois. TP um tick e gestao de saidas permanecem.
-Contrato e validacao: docs/architecture/REAL_M29_SOURCE_PERMISSION.md.
-Ativacao ainda pendente de reinicio confirmado com status V3.
+### 2026-12-02 - Restauracao da Real paralela a Demo
+- Missao 20261202_RESTORE_REAL_DEMO_FOLLOW, autorizada pelo usuario com "Restaura". Revertido ff8ead2, restaurando a politica anterior de 98105e8: DEMO_VALIDATED_PARALLEL_NO_EXTRA_EQUITY_V2 e DISABLED_FOLLOW_DEMO. Original e M29 acompanham as decisoes validadas da Demo, sem permissao patrimonial adicional na Real.
+- Preservados TP um tick mais proximo quando aplicavel, ausencia de TP nos planos sem alvo, gestao de saidas RECORDED_SOURCE_EXITS_V1, lotes e cesta proprios da Real, idempotencia, TTL, agenda, margem e demais protecoes. Entregas historicas FILTERED nao sao reenviadas. Nenhuma ordem foi enviada para teste.
+- Validacao isolada sem runtime operacional: 218 testes e dois subtestes passaram em 19,26 s. Atalho de reinicio atualizado para confirmar explicitamente V2, filtro desligado, um tick e saidas registradas antes de anunciar sucesso.
+- Estado observado em 2026-12-02 12:59 BRT: executor PID 27412 ainda publica V3/DEMO_M29_PERMISSION_REQUIRED com um tick ativo. Restauracao do codigo concluida; ativacao no processo Real PENDENTE. O usuario deve executar o atalho TraderIA Real - Reiniciar com 1 tick e confirmar ATIVAR. Apos isso, conferir status recente V2/DISABLED_FOLLOW_DEMO; nao confundir commit com ativacao. Painel, Demo, terminais e posicoes nao foram alterados nesta restauracao.
+- Alteracoes locais de memoria/supervisor e pesquisas nao relacionadas foram preservadas e excluidas desta missao.
