@@ -141,7 +141,7 @@ Aceito quando:
 - cesta fecha somente posicoes M24 em +US$1.000 liquidos;
 - comentarios, estado, auditoria e relatorio distinguem M24 de M23;
 - a tabela `Em negociacao` mostra `Tipo de entrada` antes de `Alvo`, usando
-  `PRINCIPAL`, `REENTRADA` ou `CONTINUAÇÃO` somente quando o contrato persistido
+  `PRINCIPAL`, `REENTRADA` ou `CONTINUAÃ‡ÃƒO` somente quando o contrato persistido
   comprovar;
 - testes nao conectam nem enviam ordem ao MT5.
 
@@ -157,7 +157,7 @@ Aceito quando:
 - usa `0,10` lote na inicial e `0,10` na reentrada;
 - nao inventa TP: preserva a ausencia de alvo ou o alvo estrutural da fonte;
 - usa somente o snapshot M5 compartilhado e nao chama Lab pesado no runtime;
-- mostra a distância SMA20/SMA50 normalizada pelo ATR14 apenas para auditoria,
+- mostra a distÃ¢ncia SMA20/SMA50 normalizada pelo ATR14 apenas para auditoria,
   sem bloquear entrada inicial ou reentrada;
 - rejeita no Robo Demo e no provider qualquer simbolo diferente de XAUUSD;
 - fecha somente a cesta M25 ao atingir `+US$1.000` liquidos;
@@ -210,3 +210,10 @@ Aceito quando:
 - Testes offline isolados: 390 testes e 11 subtestes aprovados; fixture de 02/12 com 140 prefixos causais e reinicios. Custo CPU ~22 ms para 3444 candles e 0,017 ms incremental; nao inclui consulta MT5 nem latencia operacional completa.
 - Atribuicao exploratoria das operacoes 600-1379 resultou US$ 15757,44 versus US$ 12417,14 sem filtro; 51 excluidas, 10 vencedoras. Nao reproduz US$ 15538,34 do prototipo externo e nao valida a estimativa de US$ 152,80 na Real. Sem backtest integral de cestas/canais nem promessa de ganho. Dados pesados e resultados locais fora do Git.
 - Contrato, ativacao, reversao e limites em docs/architecture/REAL_GOLD_VOLATILITY_FILTER.md. PENDENTE: usuario carregar versao do painel/executor e decidir ativacao; nenhuma confirmacao de funcionamento ao vivo deste filtro. Alteracoes locais preexistentes de memoria/supervisor e pesquisas excluidas do commit.
+### 2026-12-02 - Correcao de escopo: volatilidade na Demo antes de compartilhar
+- Usuario confirmou "E assim que eu quero": filtrar XAUUSD na Demo e compartilhar apenas a decisao liberada com a Real em paralelo. Substitui a proposta exclusiva da Real. Contrato atual: docs/architecture/DEMO_GOLD_VOLATILITY_FILTER.md.
+- Removidos os vetos de volatilidade do follower/worker Real. Provider Demo verifica antes de substituir pendencia e imediatamente antes de publicar/enviar; bloqueio impede tanto a ordem Demo quanto o sinal Real. Original e reforcos, BUY/SELL. Real mantem TP um tick quando houver, lotes/cesta e saidas existentes.
+- Regra M5/ATR/SMA preservada. Journal pequeno descarta sinais bloqueados inclusive apos liberar, desativar e reiniciar. Sinal novo exige candle fechado posterior a liberacao. Posicoes, pendencias existentes, SL/TP e outros ativos preservados; sem fila ou envio automatico na liberacao.
+- Validacao isolada: 391 testes e 11 subtestes passaram. Inclui veto antes do despacho, liberacao antes do aceite Demo, ausencia de segundo veto Real, fixture causal 02/12, saidas/SL/TP e um tick. Nao foi executado backtest completo da nova politica conjunta de cestas/canais.
+- Configuracao antiga exclusiva Real desativada. Solicitacao local Demo salva enabled=true, DEMO_GOLD_CLOSED_M5_V2, conta Demo do supervisor. Ainda SEM comprovacao de carregamento no processo Demo (recibo inexistente as 16:47 BRT). Nao confundir configuracao com ativacao. Nenhum processo reiniciado e nenhuma ordem enviada para teste. O antigo passo de reiniciar SOMENTE a Real esta superado; e necessario carregar a versao nova no painel/processo Demo.
+- Arquivos runtime permanecem fora do Git. Alteracoes locais preexistentes de memoria/supervisor e pesquisas preservadas e excluidas da missao.

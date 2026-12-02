@@ -1,0 +1,86 @@
+# Ouro: filtro na Demo antes do despacho paralelo
+
+Em 02/12/2026 o usuario corrigiu o escopo: a Demo deve filtrar o sinal e a
+Real acompanha essa decisao, sem repetir um veto de volatilidade independente.
+Este contrato substitui `REAL_GOLD_VOLATILITY_FILTER.md`.
+
+## Fluxo
+
+1. A Demo gera um candidato de entrada de XAUUSD, original ou reforco.
+2. O provider Demo consulta o filtro antes de alterar qualquer pendencia e
+   revalida imediatamente antes de publicar o sinal compartilhado/enviar.
+3. Bloqueado: rejeicao conhecida, sem envio Demo e sem publicacao para a Real.
+4. Liberado: publica a mesma decisao validada e envia a ordem Demo. A Real
+   consome o sinal em paralelo, sem aguardar aceite/preenchimento Demo.
+5. A Real mantem TP um tick mais proximo quando existe alvo, seus lotes/cesta,
+   protecoes locais e gestao de saidas. Preco/aceite do broker podem diferir.
+
+## Regra e continuidade
+
+O calculo da versao anterior nao mudou: M5 fechado em alta, amplitude >=3x
+media das 12 anteriores; ATR14 Wilder anterior congelado; toque posterior na
+SMA dos 20 fechamentos anteriores memorizado; liberacao com ATR fechado <=1,5x
+referencia. O candle disparador nao libera a propria pausa, nem se troca a
+referencia por um pico posterior. Continua usando somente candles fechados.
+
+A referencia de novo sinal e o fechamento do candle do plano Demo: abertura
+registrada em `candle_time` mais o timeframe, descontando o deslocamento do
+relogio do broker. Exige fechamento **posterior** a liberacao. Um candidato
+baseado no proprio candle que liberou o filtro aguarda o proximo sinal.
+
+Sinais rejeitados sao gravados por ativo, lado, modelo, timeframe e candle,
+sem guardar o plano inteiro. Nao sao reaproveitados ao liberar, desativar ou
+reiniciar. Nao ha fila nem envio disparado por uma liberacao do filtro.
+Um novo sinal deve vir da estrategia normal da Demo.
+
+Posicoes e pendencias anteriores nao sao removidas pelo filtro; pendencias
+existentes ainda podem executar durante uma pausa. SL, TP e fechamento de
+posicao passam fora desse veto. Outros ativos nao passam pelo filtro.
+O gate de volatilidade nao adiciona um segundo filtro patrimonial M29.
+
+## Configuracao e observabilidade
+
+Modulo: `application/demo_gold_volatility.py`, versao `DEMO_GOLD_CLOSED_M5_V2`.
+Configuracao ausente = desligado. Conta/servidor Demo vinculados ao cadastro
+passivo do supervisor e validados no provider quando ligado. Nenhuma troca de
+login, terminal ou credencial. Conexao de leitura e a Demo ja existente.
+
+Arquivos locais, fora do Git, em `.traderia/runtime/`:
+
+- `gold_volatility_config.json`: solicitacao explicita e identidade Demo;
+- `gold_volatility_state.json`: ATR, estado da pausa e janela;
+- `gold_volatility_rejected.sqlite3`: sinais descartados sem replay;
+- `gold_volatility_status.json`: ultima avaliacao real do gate e versao carregada.
+
+Sem ativacao anterior e desligado: nao le mercado nem grava estado/journal.
+Depois de existir sinal rejeitado, continua consultando o journal para impedir
+replay mesmo com filtro desligado. Ligado: leitura incremental/cache por M5,
+ate 5.000 candles inicialmente e 10.000 para recuperar lacuna. Erros de dados,
+identidade ou persistencia bloqueiam ouro na Demo, antes de compartilhar o
+sinal; nao bloqueiam gestao de saida nem outros ativos.
+
+O formulario em **Contas MT5 â†’ Filtro de volatilidade â€” ouro na Demo e na Real**
+salva a solicitacao, mas nunca inicia processos. Mostra separadamente a
+solicitacao e a ultima avaliacao do gate. Sem candidato recente pode mostrar
+"sem verificacao recente", o que nao e prova de falha. Codigo carregado em
+arquivo nao comprova ativacao no processo.
+
+Para reverter: desmarcar e salvar. As ordens existentes continuam e sinais
+historicos descartados nao reaparecem. A configuracao exclusiva antiga da Real
+foi desativada; seu codigo de veto foi retirado do follower e do worker.
+
+## Validacao e ativacao
+
+391 testes e 11 subtestes passaram em copia isolada, incluindo a fixture de
+02/12, persistencia e replay, veto antes de publicacao, liberacao antes da
+resposta Demo, saidas/SL/TP, ausencia de veto Real e ajuste de um tick.
+
+Nenhuma ordem de teste e nenhum reinicio de painel/executor nesta migracao.
+O usuario precisa carregar o novo processo Demo/painel; recarregar apenas a
+pagina nao troca o codigo com o file watcher desligado. Reiniciar somente a
+Real nao carrega este gate na Demo. Depois conferir versao/estado no recibo
+da Demo e continuidade dos ciclos, sem provocar entrada para validar.
+
+Os valores retroativos anteriores sao atribuicoes de operacoes ja existentes.
+Filtrar agora a Demo pode mudar cestas, canais e reforcos futuros: aqueles
+valores nao constituem uma simulacao completa desta nova operacao conjunta.

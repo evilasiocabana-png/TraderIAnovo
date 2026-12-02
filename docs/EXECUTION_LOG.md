@@ -196,7 +196,7 @@ Resultado posterior da bateria ampliada: 327 testes e 16 subtestes passaram. `gi
 
 Usuario autorizou M1, M2, M8, M10, M18 e M20: curva liquida de cada fonte dentro do M23, canal descendente confirmado, espelho apos ordem original executada, volume dobrado e RR 1:1. M7 permanece com sua regra existente. Codigo novo usa pivos causais, sensibilidade fixa 1.0 e historico broker disponivel desde julho/2026; recortes visuais nao alteram o gate. Rompimento superior, canal ausente, conta divergente, historico indisponivel ou dupla ocupada bloqueiam a nova perna. Provider revalida a curva e o original imediatamente antes do envio. M23 normal nao depende do sucesso do espelho.
 
-NAO CARREGADO: selecao salva contem apenas M23; destino das novas pernas (proprias M29 ou copias dentro do M23) foi perguntado ao usuario antes de ativar, para nao ligar involuntariamente ordens proprias M7. Implementacao atual trata confirmacoes imediatas de mercado; preenchimentos posteriores de pendencias ainda precisam de acompanhamento antes da conclusao. Primeira bateria: 137 testes passaram; validacao ampliada em andamento. Nenhuma ordem ou encerramento forçado nesta implementacao.
+NAO CARREGADO: selecao salva contem apenas M23; destino das novas pernas (proprias M29 ou copias dentro do M23) foi perguntado ao usuario antes de ativar, para nao ligar involuntariamente ordens proprias M7. Implementacao atual trata confirmacoes imediatas de mercado; preenchimentos posteriores de pendencias ainda precisam de acompanhamento antes da conclusao. Primeira bateria: 137 testes passaram; validacao ampliada em andamento. Nenhuma ordem ou encerramento forÃ§ado nesta implementacao.
 
 ## 2026-09-17 - M29 restrito a fonte M7
 
@@ -604,9 +604,9 @@ Filtro de novas entradas implementado com lista de dois padroes versionados posi
 
 ## 2026-08-20 - Remocao do filtro de distancia do M25
 
-- A distância SMA20/SMA50 normalizada pelo ATR14 permanece visível na Entrada
-  Teórica, mas deixou de bloquear entrada inicial e reentrada.
-- O M25 voltou a preservar integralmente a decisão executável das sete fontes.
+- A distÃ¢ncia SMA20/SMA50 normalizada pelo ATR14 permanece visÃ­vel na Entrada
+  TeÃ³rica, mas deixou de bloquear entrada inicial e reentrada.
+- O M25 voltou a preservar integralmente a decisÃ£o executÃ¡vel das sete fontes.
 - Lotes `INITIAL` e `REENTRY` permanecem padronizados em `0,10`.
 - Contrato promovido para `M25_XAU_SOURCES_V5_20260820`.
 
@@ -614,7 +614,7 @@ Filtro de novas entradas implementado com lista de dois padroes versionados posi
 
 - Padronizadas todas as novas entradas M25 em `0,10` lote.
 - A entrada inicial deixou de usar `0,20`; a reentrada permaneceu em `0,10`.
-- Posições abertas anteriormente não têm o volume alterado.
+- PosiÃ§Ãµes abertas anteriormente nÃ£o tÃªm o volume alterado.
 - Contrato promovido para `M25_XAU_SOURCES_V4_20260820`.
 
 ## 2026-08-20 - M25 com faixa operacional de distancia SMA20/SMA50
@@ -1025,25 +1025,25 @@ Filtro de novas entradas implementado com lista de dois padroes versionados posi
 - Validacao final: 139 testes focados aprovados; Streamlit reiniciado na porta
   8532 com health HTTP 200. Nenhuma ordem ou posicao foi alterada.
 
-## 2026-08-10 - Família M8-M12 XAUUSD/M5, setups A-E
+## 2026-08-10 - FamÃ­lia M8-M12 XAUUSD/M5, setups A-E
 
-- M8 permanece como Setup A, a base SMA20/50 + nível RSI50;
+- M8 permanece como Setup A, a base SMA20/50 + nÃ­vel RSI50;
 - criado M9/Setup B com ADX14 > 25;
-- criado M10/Setup C com distância SMA20/50 por ATR14 >= 0,25;
-- criado M11/Setup D com inclinação SMA50 de um candle por ATR14 >= 0,05;
-- criado M12/Setup E exigindo simultaneamente os três filtros;
-- cada modelo recebeu ID, Alpha, Beta, fonte, comentário e auditoria próprios;
+- criado M10/Setup C com distÃ¢ncia SMA20/50 por ATR14 >= 0,25;
+- criado M11/Setup D com inclinaÃ§Ã£o SMA50 de um candle por ATR14 >= 0,05;
+- criado M12/Setup E exigindo simultaneamente os trÃªs filtros;
+- cada modelo recebeu ID, Alpha, Beta, fonte, comentÃ¡rio e auditoria prÃ³prios;
 - contratos antigos M8-M12 permanecem aposentados;
-- validação ocorreu sem iniciar MT5 ou enviar ordens reais/Demo.
+- validaÃ§Ã£o ocorreu sem iniciar MT5 ou enviar ordens reais/Demo.
 
 ## 2026-08-10 - Novo M8 XAUUSD/M5 por RSI50 e SMA20/50
 
-- criado `MODELO_8_XAU_M5_SMA_RSI_REENTRY`, sem reativar os IDs M8 históricos;
+- criado `MODELO_8_XAU_M5_SMA_RSI_REENTRY`, sem reativar os IDs M8 histÃ³ricos;
 - SMA20/SMA50 simples funcionam como filtro direcional, nao como preco de entrada;
-- entrada inicial ocorre a mercado quando o RSI14 fechado está do lado de 50 permitido pela direção das médias;
-- após Full Exit extremo, a reentrada ocorre por Buy Stop/Sell Stop exatamente no extremo do último candle M5 fechado, mantendo RSI50 e direção SMA válidos;
-- posição originada por reentrada possui Full Exit adicional no cruzamento fechado do RSI50 contra sua direção;
-- Full Exit por RSI exige confirmação no fechamento M5: BUY cruza de 70 para baixo; SELL cruza de 30 para cima;
+- entrada inicial ocorre a mercado quando o RSI14 fechado estÃ¡ do lado de 50 permitido pela direÃ§Ã£o das mÃ©dias;
+- apÃ³s Full Exit extremo, a reentrada ocorre por Buy Stop/Sell Stop exatamente no extremo do Ãºltimo candle M5 fechado, mantendo RSI50 e direÃ§Ã£o SMA vÃ¡lidos;
+- posiÃ§Ã£o originada por reentrada possui Full Exit adicional no cruzamento fechado do RSI50 contra sua direÃ§Ã£o;
+- Full Exit por RSI exige confirmaÃ§Ã£o no fechamento M5: BUY cruza de 70 para baixo; SELL cruza de 30 para cima;
 - SL inicial fica `0,01` alem do ultimo pivo M5 confirmado 2+2 e nao ha TP fixo;
 - o Position Manager executa Full Exit se RSI14 perder 50 contra a posicao ou
   se SMA20/SMA50 inverterem;
@@ -1525,7 +1525,7 @@ Filtro de novas entradas implementado com lista de dois padroes versionados posi
   resultado bruto -157,63, custos -268,01 e liquido -425,64. O novo Lab escolheu
   H1, evidenciando que pratica e expectativa anteriores nao usavam o mesmo
   contrato.
-- Recálculo final: somente USDCAD H1 / ALPHA003 / RR1,5 / ATR1,5 passou o gate
+- RecÃ¡lculo final: somente USDCAD H1 / ALPHA003 / RR1,5 / ATR1,5 passou o gate
   completo. Os outros sete pares permanecem visiveis e nao executaveis.
 - Relatorio detalhado:
   `docs/research/MODEL_1_LAB_VS_REAL_AUDIT_2026-07-21.md`.
@@ -2181,11 +2181,11 @@ Novas entradas devem registrar:
 ## 2026-08-10 - Modelos Forex M13-M17
 
 - M13/Setup A criado nos 17 pares Forex/M5;
-- M14 adiciona ADX; M15 distância/ATR; M16 inclinação SMA50; M17 combina os três;
-- entrada inicial a mercado, reentrada Stop, SL no pivô 2+2, sem TP e Full Exit
-  RSI 70/30 ou inversão SMA foram preservados;
+- M14 adiciona ADX; M15 distÃ¢ncia/ATR; M16 inclinaÃ§Ã£o SMA50; M17 combina os trÃªs;
+- entrada inicial a mercado, reentrada Stop, SL no pivÃ´ 2+2, sem TP e Full Exit
+  RSI 70/30 ou inversÃ£o SMA foram preservados;
 - buffer adaptado para um pip e estado isolado por modelo/par;
-- identidades históricas M13-M16 preservadas somente para auditoria.
+- identidades histÃ³ricas M13-M16 preservadas somente para auditoria.
 
 ## 2026-08-10 - Supervisor de RAM integrado ao inicializador
 
@@ -2775,7 +2775,7 @@ Novas entradas devem registrar:
 
 ## 2026-08-26 - M26 exaustao nao pode ser bloqueada por falha da sonda
 
-- confirmado SELL de exaustao XAUUSD/M5 pronto e robô online;
+- confirmado SELL de exaustao XAUUSD/M5 pronto e robÃ´ online;
 - identificada rejeicao anterior ao provider causada por falha transitoria da
   leitura externa, apresentada incorretamente como posicao duplicada;
 - M26 agora deixa o provider atomico decidir ocupacao e duplicidade;
@@ -2816,7 +2816,7 @@ Novas entradas devem registrar:
 - causa-raiz: o Robot Service deduplicava pelo modelo inteiro e permitia que
   outra rota M26 consumisse o mesmo candle antes da continuidade;
 - `CONTINUATION`, `LATERALIZATION` e `EXHAUSTION` agora transportam identidade
-  propria do Trade Plan ao robô e usam controle de candle independente;
+  propria do Trade Plan ao robÃ´ e usam controle de candle independente;
 - adicionada validacao central de entrada, SL, tipo de ordem e TP estrutural
   antes da materializacao do plano;
 - nenhuma regra de mercado ou conta Real foi habilitada;
@@ -2973,16 +2973,16 @@ Ordens separadas nao sao atomicas: M29 ainda pode ser rejeitado apos aceite M23.
 SL/TP e saidas nao foram sincronizados; RR1 nao garante resultados inversos.
 
 
-## 15/09/2026 — Retomada da copia M29/M7 no M23
+## 15/09/2026 â€” Retomada da copia M29/M7 no M23
 
 Confirmado pelo usuario: manter original aceita e repetir somente a rejeitada enquanto o mesmo plano for valido. Implementacao e limites em docs/M23_M29_REJECTED_LEG_RETRY.md. 198 testes e 2 subtestes passaram; falhas legadas M24/M25 reproduzidas sem a mudanca. Sem ordens de teste, commit ou push nesta etapa.
 
 
-## 15/09/2026 — Continuidade visual M29 no titulo M23
+## 15/09/2026 â€” Continuidade visual M29 no titulo M23
 Pedido autorizado: completar ate sete letras com encerramentos proprios antigos do M29/M7 ouro e continuar com as copias encerradas no M23. Origem e quantidade identificadas no titulo; apenas historico anterior a primeira entrada copiada encerrada entra como complemento. Sem sintetizar letras; com seis resultados mostra seis. Referencia original de espelhamento preservada. 13 testes passaram. Sem commit/push nesta etapa.
 
 
-## 15/09/2026 — Gatilho adicional de quatro perdas M7 ouro
+## 15/09/2026 â€” Gatilho adicional de quatro perdas M7 ouro
 Usuario autorizou NORMAL -> ESPELHADO apos quatro perdas consecutivas encerradas do M7 original no M23/XAUUSD. Gatilho anterior de quatro alternados + PP preservado; retorno por quatro alternados + GG preservado. Perdas no modo ESPELHADO nao alternam modo repetidamente. Empate/ganho interrompe a sequencia; tickets duplicados nao contam. Aplicacao apenas ouro, sem mudar lotes, sincronizacao, stops ou posicoes abertas.
 99 testes passaram. Historico nativo consultado: 42 encerramentos originais, maior sequencia de 9 perdas, liquido -1968.46. Reconstituicao do detector antigo e novo mudou para ESPELHADO na operacao 32 nos dois casos; nao e simulacao de lucro nem prova de execucao historica do espelho. Alteracao local, sem commit/push nesta etapa.
 
@@ -2991,24 +2991,24 @@ Usuario autorizou NORMAL -> ESPELHADO apos quatro perdas consecutivas encerradas
 O usuario esclareceu que estava apenas pesquisando. Removido imediatamente o gatilho de quatro perdas que havia sido interpretado como pedido de instalacao, restaurando o detector e sua chamada anteriores. O registro anterior de aplicacao esta supersedido por esta correcao. Pesquisa historica preservada separadamente. Sem alteracao solicitada no modo, lotes, sincronizacao ou posicoes.
 
 
-## 15/09/2026 — Autorizacao explicita dos gatilhos adicionais simetricos
+## 15/09/2026 â€” Autorizacao explicita dos gatilhos adicionais simetricos
 Apos esclarecer que a fala anterior era pesquisa, o usuario agora autorizou implementar: quatro perdas consecutivas -> ESPELHADO; quatro ganhos consecutivos -> NORMAL. Preservadas as alternativas existentes de quatro resultados alternados seguidos de PP/GG. Referencia exclusiva M7 original do M23/XAUUSD; resultados M29 e copias M23/S29 nao decidem modo. Ganho/perda oposto e empate interrompem a serie; fechamento duplicado nao conta. Mesmo modo nao dispara alternancia repetida. Ao mudar, janela reinicia como antes. Outros ativos mantem criterio anterior. Lotes e sincronizacao preservados.
 106 testes passaram, incluindo todos os gatilhos, series interrompidas, nao alternancia repetitiva, execucao da dupla e retomada. Instalacao local autorizada; sem commit/push nesta etapa.
 
 
-## 16/09/2026 — Encerramentos recentes omitidos na sequencia
+## 16/09/2026 â€” Encerramentos recentes omitidos na sequencia
 Diagnostico: consulta m29_sequence terminava em now UTC, mas timestamps recentes do terminal estavam adiantados; encerramento real da copia M29/M7 no M23 com lote 0.2 e liquido -470.60 nao era retornado. Consulta limitada ao agora omitia; consulta estendida retornou. Corrigido limite superior para now UTC + 1 dia (somente deals ja existentes no MT5; nenhum resultado sintetico). Consumidores continuam excluindo posicoes abertas e conciliando volumes. Nova leitura nativa confirmou sequencia combinada PGGGGGP, incluindo a perda. Historico proprio M29 permanece independente. 61 testes passaram, incluindo regressao com fechamento em horario de servidor adiantado. Sem alteracao das regras, lotes ou ordens; sem commit/push nesta etapa.
 
 
-## 16/09/2026 — Tabela de letras por fonte do M23 no Relatorio
+## 16/09/2026 â€” Tabela de letras por fonte do M23 no Relatorio
 Conforme esclarecimento do usuario, tabela somente com fonte do sinal e sequencia das ultimas sete operacoes encerradas em G/P (E para empate), abaixo da selecao dos modelos e antes do grafico principal. Sem valores financeiros nem contagens. Recorte usa data/hora inicial do relatorio; ordenacao cronologica existente, MT5 confirmado, deduplicacao de ticket. Letra considera lucro + comissao + swap + taxas. M29 apenas operacoes incorporadas ao M23; fontes desconhecidas identificadas sem adivinhar. Dois testes passaram cobrindo custos, duplicacao, posicoes abertas, corte em sete e fontes separadas. Sintaxe do painel validada. Sem alteracao de estrategia ou ordens; sem commit/push nesta etapa.
 
 
-### 16/09/2026 — Ajuste solicitado da tabela M23
+### 16/09/2026 â€” Ajuste solicitado da tabela M23
 Agora apenas fontes ativas da cesta e fonte adicional M29, com sequencia completa de todas as operacoes encerradas no periodo selecionado e saldo liquido por fonte. Removido limite de sete. Fontes ativas sem encerramentos aparecem explicitamente com saldo zero. Custos incluidos, duplicados excluidos, tres testes passaram. Somente apresentacao.
 
 
-## 16/09/2026 — Grafico unico por modelo e estrutura patrimonial
+## 16/09/2026 â€” Grafico unico por modelo e estrutura patrimonial
 Um grafico por modelo no Relatorio. Se a fonte participa do M23, seletor alterna operacoes proprias e sinais executados pelo M23, sem concatenar ou somar os historicos. Historicos antigos continuam disponiveis. Curva principal agregada preservada.
 
 Curvas individuais liquidas partem de zero no periodo selecionado: lucro, comissao, swap e taxas. Apenas encerramentos confirmados, deduplicados e ordenados; G verde, P vermelho, E cinza. Sequencia completa visivel com rolagem; zoom e seletor de trecho; saldo do periodo.
@@ -3021,43 +3021,43 @@ Sem commit/push nesta etapa.
 
 Esclarecimento final: grafico individual agregado do M23 preservado sem sequencia G/P, por combinar fontes. Estudos G/P permanecem nas fontes separadas. Sintaxe validada.
 
-### 16/09/2026 — Correcao do grafico vazio
+### 16/09/2026 â€” Correcao do grafico vazio
 Reproduzido no navegador: selecao de zoom no nivel superior de camadas gerava Duplicate signal e impedia renderizacao. Zoom agora pertence apenas a camada da curva. Confirmado visualmente no navegador com dados sinteticos: curva e pontos verdes/vermelhos e letras visiveis; AppTest e schema tambem verificados. Sem alteracao financeira ou operacional.
 
-### 16/09/2026 — Carga do relatorio completo no Chrome
+### 16/09/2026 â€” Carga do relatorio completo no Chrome
 Reproduzida falta de resposta do navegador com historico completo. Curva colorida antes criava faceta/grupo por operacao; alterada para marcas rule independentes com os mesmos pontos inicial/final, reduzindo grupos e dados duplicados sem descartar operacoes. AppTest/schema passaram. Validacao visual completa em andamento.
 
-### 16/09/2026 — Restaurar todos os graficos individuais
+### 16/09/2026 â€” Restaurar todos os graficos individuais
 Por solicitacao expressa, removido seletor que limitava a visualizacao a um modelo. Restaurado loop de todos os modelos do relatorio, preservando escolha de origem por modelo, curvas coloridas e excecao do M23 agregado. Mantidas correcoes de zoom e segmentos leves. Sintaxe validada; sem alteracao de regras de negociacao.
 
 
-## 2026-09-29 — M30 independente por canal original M23/M7
+## 2026-09-29 â€” M30 independente por canal original M23/M7
 
 Autorizado pelo usuario e implementado conforme docs/architecture/M30_INDEPENDENT_CHANNEL.md.
 M30 recebe fontes originais independentemente do aceite M23, sem copiar M29.
 Canal usa resultados encerrados originais M7 no M23: Alta abaixo do piso espelha, retorno normaliza; Baixa confirmada espelha.
-Rascunho de curva propria M30 cancelado antes de instalar. Históricos legados separados.
+Rascunho de curva propria M30 cancelado antes de instalar. HistÃ³ricos legados separados.
 209 testes direcionados passaram; nenhuma ordem manual de teste. Consulta nativa confirmou modo NORMAL.
 M23/M29 preservados; controles de conta Real desabilitados. Recarga pelo launcher oficial autorizada.
 
 
-## 2026-09-29 — Comparacao M7/M29/M30 e seletor M30
+## 2026-09-29 â€” Comparacao M7/M29/M30 e seletor M30
 Relatorio posiciona M29 e M30 imediatamente apos M7/Ouro, antes do Bitcoin, sem duplicar graficos. M30 incluido no filtro de historicos proprios. Formulario Aplicar modelos exibe M30 e controla a mesma autorizacao persistida usada em Aprendizado; Todos preserva a autorizacao individual M30. Usuario esclareceu que deve aparecer marcado: habilitacao restaurada, M23 preservado. Quatro validacoes direcionadas passaram. Suite ampla: 190 passaram e cinco falharam; expectativa da lista atualizada, demais falhas em fixtures/expectativas anteriores (position ausente, BTC M7 legado, lista sem M29, navegacao sem Aprendizado). Sem mudanca de estrategia ou posicoes.
 
 
-## 2026-09-29 — Refatoracao da integracao das abas
+## 2026-09-29 â€” Refatoracao da integracao das abas
 Contrato compartilhado de apresentacao, catalogo e estado do M30; persistencia extraida sem migracao. Sincronizacao evita toggle antigo do Aprendizado sobrescrever escolha do MT5. Historico legado e politica atual identificados. 33 testes passaram. Ver docs/architecture/MODEL_UI_STATE.md. Sem alteracao de regras financeiras ou posicoes.
 
 
-## 2026-09-30 — Graficos somente das politicas atuais
+## 2026-09-30 â€” Graficos somente das politicas atuais
 Relatorio M29 mostra somente M7 espelhado com m29_sequence_mode identificado; canal anterior, normais e gatilho desconhecido ficam fora. M30 mostra somente m30_policy atual. Filtro no snapshot, nunca por data presumida. Registros e execucao intactos. Dez testes passaram; recarga oficial preserva selecao, agenda e online.
 
 
-## 2026-09-30 — Geral e M7 no mesmo periodo
+## 2026-09-30 â€” Geral e M7 no mesmo periodo
 Conforme esclarecimento final, M29 e M30 exibem Geral e M7 abaixo, ambos com o mesmo corte temporal do Relatorio e sem forcar quantidades iguais. M29 geral inclui demais fontes normais identificadas; M7 permanece espelhado por sequencia identificada. M30 geral contem todas as fontes da politica atual e M7 isola a fonte pelo snapshot. Doze testes passaram e Streamlit AppTest renderizou os quatro graficos sem erro de chaves duplicadas. Historicos e regras operacionais preservados.
 
 
-## 2026-09-30 — Reforcos por canal da fonte original no M23
+## 2026-09-30 â€” Reforcos por canal da fonte original no M23
 
 Autorizado: M29/M30 seguem a direcao original e suspendem novas entradas somente em canal de baixa confirmado da fonte/ativo no M23. Referencia inclui apenas encerramentos originais conciliados, com custos. Alta, lateral, transicao e formacao nao suspendem; falha de leitura/conta/conciliacao bloqueia. Sensibilidade operacional 1; os controles visuais nao mudam a regra. Planos de politicas antigas nao podem enviar novas ordens.
 
@@ -3066,34 +3066,34 @@ M23 original mantido com lote padrao 0,10. Pedido de 0,05 foi cancelado antes de
 Validacao: suites locais de canais, segregacao por fonte/ativo, rejeicao de referencias antigas/falhas, defesa financeira, sincronizacao e interface. Regras anteriores continuam apenas no historico/estudo; relatorios correntes filtram identificadores da nova politica.
 
 
-## 2026-09-30 — Resumo textual dos reforcos
+## 2026-09-30 â€” Resumo textual dos reforcos
 
 Relatorio / Em negociacao: texto identifica fonte, ativo e rota M29/M30 das posicoes confirmadas da politica atual. Pendentes separados de posicoes abertas; ausencia nao significa suspensao pelo canal. Nenhuma mudanca de estrategia. Validacao: 12 testes passaram; recarga oficial com saude ok e selecao, agenda e estado online preservados.
 
 
-## 2026-10-01 — Lote dos reforcos no ouro
+## 2026-10-01 â€” Lote dos reforcos no ouro
 
 Autorizado lote 0,20 para novas entradas M29/M30 XAUUSD, incluindo M29 executado pelo M23. Original M23 permanece 0,10. Outros ativos e posicoes/pendentes existentes inalterados. Validacao final recusa planos antigos de ouro em 0,10. Defesa financeira vigente precifica o novo lote sem afastar stops menores. 195 testes passaram sem ordens reais; painel recarregado pelo procedimento oficial, saude ok, selecao/agenda/estado online preservados.
 
 
-## 2026-10-01 — Cancelar reforcos pendentes em baixa e defesa US$400
+## 2026-10-01 â€” Cancelar reforcos pendentes em baixa e defesa US$400
 
 Autorizado cancelar somente ordens pendentes da politica atual M29/M30 (incluindo copias M29 no M23) quando o canal da fonte/ativo original no M23 confirmar Baixa. Lateral continua permitido. Confirmacao por conta Demo, ticket, magic, comentario, fonte e plano; pendencia relida antes de remover. Ordens originais M23 e posicoes abertas preservadas. Falha de historico nao provoca cancelamento cego.
 
 Novos reforcos XAUUSD 0,20 recebem limite previsto US$400; original M23 0,10 permanece US$200. Stops menores, TP e saidas preservados. Outros ativos seguem limite US$200. Custos/gaps podem superar a perda modelada. Corrigida inicializacao Demo antes da verificacao M30; conexao Demo hedging confirmada sem ordem de teste. 148 testes passaram.
 
 
-## 2026-10-01 — Fonte e canal na entrada no Relatorio
+## 2026-10-01 â€” Fonte e canal na entrada no Relatorio
 
 Posicoes abertas, historico compacto/detalhado e CSV exibem Fonte original e Canal na entrada. Usam exclusivamente metadados do plano persistido, sem recalcular o passado pelo canal atual. Registros antigos sem evidencia mostram Nao registrado. Canal e o estado registrado ao liberar o sinal/ordem, inclusive pendentes; nao garante estado na ativacao posterior. Regras, lotes, stops e posicoes preservados. Validacao: 28 testes passaram sem envio de ordens.
 
 
-## 2026-10-01 — Canal atual do M23 nas abertas
+## 2026-10-01 â€” Canal atual do M23 nas abertas
 
 Adicionada coluna Canal atual da fonte em Em negociacao, por origem/ativo usando os encerramentos originais M23. Consulta Demo com identidade/caminho explicitos e cache de 30 segundos. Canal na entrada continua imutavel e historico nao recebe estado atual retroativo. Falha de leitura mostra Indisponivel. 30 testes passaram; nenhuma regra operacional alterada.
 
 
-## 2026-10-01 — Seis recortes para reforcos no ouro
+## 2026-10-01 â€” Seis recortes para reforcos no ouro
 
 Aplicados seis pares fonte/estrutura/faixa de GOLD_REINFORCEMENT_SIX_CONTEXTS.md somente a reforcos XAUUSD M29/M30 e M29 dentro do M23. Mesma matriz no envio e reavaliacao de pendentes identificadas. M23 original, posicoes abertas, outros ativos, lotes e limites financeiros preservados. Planos ouro anteriores sem versao bloqueados. 212 testes passaram; classificacao reproduziu 1809/1809 casos e 307 elegiveis. Politica exploratoria autorizada; sem promessa de resultado futuro.
 
@@ -3119,13 +3119,13 @@ Diagnostico nativo somente order_check na Demo confirmou limite local de 29 cara
 Usuario restringiu reforcos M29/M30 aos seis recortes vigentes no ouro. apply_filter bloqueia qualquer outro ativo; order_error bloqueia planos antigos fora do ouro antes da consulta de referencia, incluindo copia M29 executada no M23. Entradas originais M23 inalteradas. Reavaliacao existente de pendentes identificadas utiliza a mesma regra; gestao de posicoes abertas preservada. Lote ouro 0,30 e limite previsto USD400 mantidos. 152 testes passaram. Recarga oficial concluida health OK; hashes de selecao/online/agenda preservados. Nenhuma ordem de teste enviada; sem commit/push desta alteracao.
 
 
-## 2026-10-02 — Excecao autorizada M7 ouro em alta
+## 2026-10-02 â€” Excecao autorizada M7 ouro em alta
 - Novos reforcos normais M7 permitidos somente com estrutura Alta e canal Alta confirmado da fonte original no M23, sem restricao por terco.
 - M29: lote 0.20; M30: lote 0.30. Ambos com defesa financeira prevista de USD300 calculada pela corretora, preservando stops menores e TP.
 - Seis recortes anteriores preservados com lote 0.30 e defesa USD400. M23 original e gestao de posicoes existentes preservados. Nao foram enviadas ordens de teste.
 - 290 testes passaram (filtro, rotas, pendentes, lotes, defesa, comentarios MT5). Excecao M7 solicitada pelo usuario; nao representa aprovacao pelo criterio estatistico dos seis recortes.
 
-## 2026-10-02 — Defesa financeira por lote, revisao final autorizada
+## 2026-10-02 â€” Defesa financeira por lote, revisao final autorizada
 - Novas ordens protegidas: lote 0.10 -> USD150; 0.20 -> USD300; 0.30 -> USD450. Substitui os limites anteriores, inclusive M23 original 0.10 e reforcos M7/M29/M30.
 - Calculo pela corretora; stop estrutural menor preservado; TP e saidas antecipadas preservados. Sem alterar posicoes/pendentes existentes nem enviar ordens de teste. Execucao, gaps e custos podem exceder a perda modelada.
 - Outros volumes nao especificados mantem o limite anterior. 290 testes passaram, com compra/venda, stops menores, limites e falha de calculo.
@@ -3169,7 +3169,7 @@ Demo e health OK; 19 ativos LIVE com 201 candles unicos, contexto M7 alinhado. C
 
 
 ## 2026-10-27 - Historico de execucao local autorizado
-Usuario alterou auditoria para diariamente 19h Brasilia e solicitou migracao para C local. Caminho ativo resolvido por core.execution_log_storage.execution_log_path, com marcador por runtime .traderia/execution_storage.json. Demo usa C:/Users/evcab/TraderIAnovo_Refactor_Safe/Historico/mt5_demo_execution.jsonl. Nao consultar apenas o arquivo antigo no OneDrive para diagnosticar gravação. Runtime Real e caminhos explicitos preservados.
+Usuario alterou auditoria para diariamente 19h Brasilia e solicitou migracao para C local. Caminho ativo resolvido por core.execution_log_storage.execution_log_path, com marcador por runtime .traderia/execution_storage.json. Demo usa C:/Users/evcab/TraderIAnovo_Refactor_Safe/Historico/mt5_demo_execution.jsonl. Nao consultar apenas o arquivo antigo no OneDrive para diagnosticar gravaÃ§Ã£o. Runtime Real e caminhos explicitos preservados.
 Original recusa append (Errno 22) e substituicao (WinError 5); causa de sistema operacional ainda indeterminada. Copia integral dos bytes antigos mais 384 registros alternativos deduplicados por event_id. Originais e backup mantidos. Journal de tentativas copiado. Escrita/fsync e leitura conferidas; 306 aceites conciliados no MT5; 8497 custos sem divergencia. 29 testes passaram; painel recarregado health 200. Nenhuma ordem de teste. Proxima gravacao natural no novo destino ainda precisa ser validada; nao afirmar que ocorreu.
 
 
@@ -3236,7 +3236,7 @@ Prioridade operacional: removida a proposta de nova leitura sincrona do supervis
 
 Validacao: 96 testes focados passaram; sem ordem de teste. Medicao local 10 mil chamadas: mediana 0,0009 ms no caminho limitado e 0,008 ms com fila cheia; nao equivale a garantia de latencia completa no broker. Tarefas instaladas e executadas; coleta real e ciclo apos recarga confirmados. Reparador conciliou 771 encerramentos sem diferenca de custos e 27 curvas sem diferenca de estado/faixa. Teste havia produzido observacao simulada no runtime: removida para evidencia fora da coleta, retificacao registrada e publicacao sob pytest desabilitada.
 
-Pendencias explicitamente preservadas: duas linhas legadas de julho ilegíveis foram isoladas pelo leitor, sem apagar original nem inventar conteudo; 27 aceites ainda exigem historico nativo de ordens (717 outros confirmados como ORDEM_HISTORICA na copia). Ausencia de deal nao prova falha, pois ordens podem ser canceladas. Estado geral nao certificado verde. Futuro fechamento semanal e reinicio de Windows ainda exigem observacao natural; processo Windows depende de sessao do usuario. Nao foram executadas sete auditorias horarias nem garantida ausencia total de falhas.
+Pendencias explicitamente preservadas: duas linhas legadas de julho ilegÃ­veis foram isoladas pelo leitor, sem apagar original nem inventar conteudo; 27 aceites ainda exigem historico nativo de ordens (717 outros confirmados como ORDEM_HISTORICA na copia). Ausencia de deal nao prova falha, pois ordens podem ser canceladas. Estado geral nao certificado verde. Futuro fechamento semanal e reinicio de Windows ainda exigem observacao natural; processo Windows depende de sessao do usuario. Nao foram executadas sete auditorias horarias nem garantida ausencia total de falhas.
 
 Validacao final local: AppTest do Streamlit renderizou o indicador e os detalhes sem excecoes; checkbox desabilitado e desmarcado enquanto existem pendencias. Conferencia visual pelo Chrome nao concluida por timeout do controle. Tarefas Windows retornaram codigo 0; ciclo real avancou apos recarga. Estado final da auditoria PENDING: custos e 27 curvas conformes, 27 aceites aguardam historico de ordens. Nao afirmar verde ou sete auditorias horarias.
 
@@ -3510,3 +3510,10 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Precheck do atalho aprovado, sem encerrar/iniciar processos. Executor atual PID 18240 ainda nao publica gold_volatility_filter: configuracao preparada NAO equivale a filtro ativo.
 - Proximo passo manual: executar TraderIA Real - Reiniciar com 1 tick e confirmar ATIVAR. Depois conferir novo processo, status recente, gold_volatility_filter.enabled=true, versao esperada e estado READY/PAUSED (DATA_UNAVAILABLE exige diagnostico). Confirmar tambem TP um tick e RECORDED_SOURCE_EXITS_V1.
 - Nenhuma ordem enviada, nenhum processo reiniciado e nenhum teste financeiro provocado. Painel atual ainda requer carregar a versao nova para exibir o formulario. Reversao da solicitacao: set_enabled(False), ou desmarcar e salvar no formulario atualizado.
+### 2026-12-02 - Correcao de escopo: volatilidade na Demo antes de compartilhar
+- Usuario confirmou "E assim que eu quero": filtrar XAUUSD na Demo e compartilhar apenas a decisao liberada com a Real em paralelo. Substitui a proposta exclusiva da Real. Contrato atual: docs/architecture/DEMO_GOLD_VOLATILITY_FILTER.md.
+- Removidos os vetos de volatilidade do follower/worker Real. Provider Demo verifica antes de substituir pendencia e imediatamente antes de publicar/enviar; bloqueio impede tanto a ordem Demo quanto o sinal Real. Original e reforcos, BUY/SELL. Real mantem TP um tick quando houver, lotes/cesta e saidas existentes.
+- Regra M5/ATR/SMA preservada. Journal pequeno descarta sinais bloqueados inclusive apos liberar, desativar e reiniciar. Sinal novo exige candle fechado posterior a liberacao. Posicoes, pendencias existentes, SL/TP e outros ativos preservados; sem fila ou envio automatico na liberacao.
+- Validacao isolada: 391 testes e 11 subtestes passaram. Inclui veto antes do despacho, liberacao antes do aceite Demo, ausencia de segundo veto Real, fixture causal 02/12, saidas/SL/TP e um tick. Nao foi executado backtest completo da nova politica conjunta de cestas/canais.
+- Configuracao antiga exclusiva Real desativada. Solicitacao local Demo salva enabled=true, DEMO_GOLD_CLOSED_M5_V2, conta Demo do supervisor. Ainda SEM comprovacao de carregamento no processo Demo (recibo inexistente as 16:47 BRT). Nao confundir configuracao com ativacao. Nenhum processo reiniciado e nenhuma ordem enviada para teste. O antigo passo de reiniciar SOMENTE a Real esta superado; e necessario carregar a versao nova no painel/processo Demo.
+- Arquivos runtime permanecem fora do Git. Alteracoes locais preexistentes de memoria/supervisor e pesquisas preservadas e excluidas da missao.

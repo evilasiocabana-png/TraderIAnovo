@@ -7,7 +7,14 @@ from unittest.mock import Mock
 
 import pytest
 
-from application import real_gold_volatility as g
+from application import demo_gold_volatility as g
+
+
+@pytest.fixture(autouse=True)
+def isolated_config(tmp_path, monkeypatch):
+    monkeypatch.setattr(g, 'configured_identity', lambda: ('1', 'Test-Demo'))
+    monkeypatch.setattr(g, 'CONFIG', tmp_path / 'global_config.json')
+    monkeypatch.setattr(g, 'STATE', tmp_path / 'global_state.json')
 
 
 BASE = 1796169600  # broker-clock midnight, 2026-12-02
@@ -31,7 +38,9 @@ def enabled_guard(tmp_path):
 
 
 def fake_provider(rows, now):
-    return SimpleNamespace(mt5=SimpleNamespace(symbol_info_tick=Mock(return_value=SimpleNamespace(time=now))),
+    return SimpleNamespace(execution_account=SimpleNamespace(mode='DEMO'),
+                           mt5=SimpleNamespace(account_info=lambda:SimpleNamespace(login=1, server='Test-Demo', trade_mode=0),
+                           symbol_info_tick=Mock(return_value=SimpleNamespace(time=now))),
                            get_recent_candles=Mock(return_value=rows))
 
 
@@ -134,41 +143,6 @@ def test_release_never_reuses_prior_signal(tmp_path, monkeypatch):
     assert guard.rejection(p, 'XAUUSD', datetime.fromtimestamp(now + 1, timezone.utc).isoformat()) is None
 
 
-@pytest.mark.parametrize('source', ['M18', 'M29'])
-@pytest.mark.parametrize('side', ['BUY', 'SELL'])
-def test_follower_permanently_discards_paused_originals_and_reinforcements(tmp_path, monkeypatch, source, side):
-    from tests.test_demo_real_follower import setup
-    from application import demo_real_follower as f
-    follower, record, provider = setup(tmp_path, monkeypatch)
-    record['order'].update(symbol='XAUUSD', side=side,
-                          operational_model='MODELO_23_BASKET_ACCUMULATOR_SOURCE_' + source)
-    veto = Mock(return_value='Filtro ouro: pausa')
-    monkeypatch.setattr(g, 'entry_rejection', veto)
-    follower.run(provider)
-    with follower.connect() as db:
-        assert db.execute('SELECT state FROM deliveries').fetchone()[0] == 'FILTERED'
-    veto.return_value = None
-    f.DemoRealFollower(follower.path).run(provider)
-    provider.submit_order.assert_not_called()
-    provider.mt5.positions_get = Mock(side_effect=AssertionError('no cancellation or position mutation'))
-    # A distinct future decision is the only thing eligible for submission.
-    record['attempt_id'] = 'new-signal'
-    follower.run(provider)
-    provider.submit_order.assert_called_once()
-
-
-def test_provider_revalidates_before_send(monkeypatch):
-    from tests.test_demo_real_follower import record, provider
-    from application import demo_real_follower as f
-    r, p = record(), provider()
-    r['order']['symbol'] = 'XAUUSD'
-    order = f.make_order(r)
-    p._demo_follow_context = dict(record=r, order=asdict(order))
-    monkeypatch.setattr(f, 'proof', lambda _: {})
-    monkeypatch.setattr(g, 'entry_rejection', lambda *args: 'paused at boundary')
-    assert f.validation_error(p, order) == 'paused at boundary'
-
-
 def test_dec02_frozen_history_prefixes_and_restart():
     fixture = json.loads((Path(__file__).parent / 'fixtures/gold_volatility_20261202.json').read_text())
     m = g.ChannelPause(**fixture['initial_state'])
@@ -219,56 +193,102 @@ def test_clock_offset_and_stale_tick_fail_closed(tmp_path):
     assert guard.error
 
 
-def test_disabled_gold_preserves_order_payload_and_no_tp(tmp_path, monkeypatch):
-    from tests.test_demo_real_follower import setup
-    from application import demo_real_follower as f
-    follower, record, provider = setup(tmp_path, monkeypatch)
-    record['order'].update(symbol='XAUUSD', target=0)
-    provider._gold_volatility_guard = g.GoldVolatilityGuard(tmp_path / 'config.json', tmp_path / 'state.json')
-    expected = f.make_order(record)
-    follower.run(provider)
-    assert provider.submit_order.call_args.args[0] == expected
-    assert expected.target == 0
+def gold_order(source='M18', side='BUY', candle=BASE + 31*300):
+    from domain.contracts.execution_order import ExecutionOrder
+    return ExecutionOrder(side, .1, 100, 90, 0, symbol='XAUUSD',
+                          operational_model='MODELO_23_BASKET_ACCUMULATOR_SOURCE_' + source,
+                          plan_snapshot={'timeframe': 'M5',
+                                         'candle_time': datetime.fromtimestamp(candle, timezone.utc).isoformat()})
 
 
-def test_guard_never_prevents_existing_exit_management(monkeypatch):
-    from scripts import run_additional_real as worker
-    from tests.test_mt5_real_execution_account import MT5RealAccountTest
-    mt5, _, _ = MT5RealAccountTest().real()
-    service = Mock()
-    service._evaluate_model23_risk_gate.return_value = None
-    service._evaluate_model29_risk_gate.return_value = None
-    service._demo_real_follower.run.return_value = {'status': 'FOLLOW_WAITING_DEMO'}
-    guard = service.demo_robot_execution_service.provider._gold_volatility_guard
-    guard.status.return_value = {'state': 'PAUSED', 'enabled': True, 'version': g.VERSION}
-    guard.refresh.side_effect = lambda p: service.manage_mt5_open_execution_positions.assert_called_once()
-    monkeypatch.setattr('core.mt5_execution_account.MT5ExecutionAccount.rejection', lambda *a: None)
-    monkeypatch.setattr(worker, 'real_control_allows', lambda **kw: True)
-    monkeypatch.setattr(worker, 'synchronize_inputs', lambda: None)
-    monkeypatch.setattr(worker, 'apply_models', lambda s: None)
-    monkeypatch.setattr(worker, 'read_json', lambda p: {'online': True})
+@pytest.mark.parametrize('source', ['M18', 'M29'])
+@pytest.mark.parametrize('side', ['BUY', 'SELL'])
+def test_demo_discards_signals_across_release_disable_and_restart(tmp_path, monkeypatch, source, side):
+    guard = enabled_guard(tmp_path)
+    rows = [bar(i) for i in range(30)] + [bar(30, 100, 140, 99, 135)]
+    now = BASE + 31*300
+    p = fake_provider(rows, now)
+    p._gold_volatility_guard = guard
+    monkeypatch.setattr(g.time, 'time', lambda: now)
+    order = gold_order(source, side)
+    assert g.entry_rejection(p, order)
+    # Disabling/restarting must not make a discarded signal eligible again.
+    g.set_enabled(False, guard.config_path)
+    p._gold_volatility_guard = g.GoldVolatilityGuard(guard.config_path, guard.state_path)
+    assert 'descartado' in g.entry_rejection(p, order)
+    assert g.entry_rejection(p, gold_order(source, side, BASE+32*300)) is None
+
+
+def test_real_never_applies_an_independent_volatility_veto(tmp_path):
+    p = fake_provider([], BASE)
+    p.execution_account.mode = 'REAL'
+    p._gold_volatility_guard = Mock()
+    p._gold_volatility_guard.refresh.side_effect = AssertionError('Real must follow Demo')
+    assert g.entry_rejection(p, gold_order()) is None
+    p._gold_volatility_guard.refresh.assert_not_called()
+
+
+def test_guard_rejects_wrong_demo_account(tmp_path):
+    guard = enabled_guard(tmp_path)
+    now = BASE + 30*300
+    p = fake_provider([bar(i) for i in range(30)], now)
+    p.mt5.account_info = lambda: SimpleNamespace(login=99, server='wrong', trade_mode=0)
+    guard.refresh(p, now=now)
+    assert 'Conta Demo' in guard.error
+    p.get_recent_candles.assert_not_called()
+
+
+@pytest.mark.parametrize('source', ['M18', 'M29'])
+def test_demo_blocks_before_broker_and_parallel_publication(tmp_path, monkeypatch, source):
+    from tests.test_mt5_demo_execution_provider import MT5DemoExecutionProviderTest, _FakeMT5
+    from application import parallel_account_dispatch as dispatch
+    mt5 = _FakeMT5()
+    p = MT5DemoExecutionProviderTest()._provider(mt5)
+    p._parallel_source_order = gold_order(source)
     monkeypatch.setenv('TRADERIA_WEEKLY_ROBOT_SCHEDULE_ENABLED', '0')
-    result = worker.cycle(service, mt5)
-    assert result['gold_volatility_filter']['state'] == 'PAUSED'
-    service.manage_mt5_open_execution_positions.assert_called_once()
-
-
-def test_transport_veto_is_known_rejection_and_exits_bypass_it(monkeypatch):
-    from tests.test_mt5_real_execution_account import MT5RealAccountTest
-    mt5, provider, _ = MT5RealAccountTest().real()
-    monkeypatch.setenv('TRADERIA_REAL_FOLLOW_DEMO', '1')
-    monkeypatch.setenv('TRADERIA_WEEKLY_ROBOT_SCHEDULE_ENABLED', '0')
-    reject = Mock(return_value='Filtro ouro: pausa')
-    monkeypatch.setattr(g, 'entry_rejection', reject)
-    request = {'action': mt5.TRADE_ACTION_DEAL, 'symbol': 'XAUUSD'}
-    result = provider._result_from_response(provider._checked_order_send(request))
-    assert result.status == 'REJECTED' and not result.accepted
+    veto = Mock(return_value='Filtro ouro Demo: pausa')
+    publish = Mock()
+    monkeypatch.setattr(g, 'entry_rejection', veto)
+    monkeypatch.setattr(dispatch, 'publish', publish)
+    result = p._result_from_response(p._checked_order_send({'action': mt5.TRADE_ACTION_DEAL, 'symbol': 'XAUUSD'}))
+    assert result.status == 'REJECTED'
     assert not mt5.requests
-    reject.reset_mock()
-    close = provider._result_from_response(provider._checked_order_send(dict(request, position=321)))
-    assert close.accepted
-    reject.assert_not_called()
-    modify = provider._result_from_response(provider._checked_order_send(
-        dict(request, position=321, action=mt5.TRADE_ACTION_SLTP)))
-    assert modify.accepted
-    reject.assert_not_called()
+    publish.assert_not_called()
+    # Existing positions keep exits and stop/TP management even while paused.
+    veto.reset_mock()
+    for action in (mt5.TRADE_ACTION_DEAL, mt5.TRADE_ACTION_SLTP):
+        response = p._checked_order_send({'action': action, 'symbol': 'XAUUSD', 'position': 123})
+        assert p._result_from_response(response).accepted
+    veto.assert_not_called()
+    publish.assert_not_called()
+
+
+def test_blocked_submit_cannot_replace_existing_pending(monkeypatch):
+    from tests.test_mt5_demo_execution_provider import MT5DemoExecutionProviderTest, _FakeMT5
+    mt5 = _FakeMT5()
+    p = MT5DemoExecutionProviderTest()._provider(mt5)
+    p._replace_pending_stop_order_locked = Mock(side_effect=AssertionError('do not touch existing pending'))
+    monkeypatch.setattr(g, 'entry_rejection', lambda *a: 'Filtro ouro Demo: pausa')
+    assert p.submit_order(gold_order()).status == 'REJECTED'
+    assert not mt5.requests
+    p._replace_pending_stop_order_locked.assert_not_called()
+
+
+def test_released_demo_publishes_before_its_broker_response(monkeypatch):
+    from tests.test_mt5_demo_execution_provider import MT5DemoExecutionProviderTest, _FakeMT5
+    from application import parallel_account_dispatch as dispatch
+    mt5 = _FakeMT5()
+    p = MT5DemoExecutionProviderTest()._provider(mt5)
+    p._parallel_source_order = gold_order()
+    monkeypatch.setenv('TRADERIA_WEEKLY_ROBOT_SCHEDULE_ENABLED', '0')
+    monkeypatch.setattr(g, 'entry_rejection', lambda *a: None)
+    def publish(provider, order):
+        assert not mt5.requests
+        assert order == p._parallel_source_order
+        return 'shared-signal'
+    published = Mock(side_effect=publish)
+    monkeypatch.setattr(dispatch, 'publish', published)
+    result = p._result_from_response(p._checked_order_send({'action': mt5.TRADE_ACTION_DEAL, 'symbol': 'XAUUSD'}))
+    assert result.accepted
+    published.assert_called_once()
+    assert p._parallel_intent == 'shared-signal'

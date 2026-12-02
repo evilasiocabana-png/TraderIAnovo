@@ -111,8 +111,7 @@ def validation_error(provider, order):
         proof(context['record'])
     except (ValueError, KeyError, OSError, TypeError) as exc:
         return 'Referencia Demo indisponivel: ' + str(exc)
-    from application.real_gold_volatility import entry_rejection
-    return entry_rejection(provider, order.symbol, context['record']['timestamp'])
+    return None
 
 
 class DemoRealFollower:
@@ -167,17 +166,6 @@ class DemoRealFollower:
                     continue
                 try:
                     proof(record)
-                    from application.real_gold_volatility import entry_rejection
-                    veto = entry_rejection(provider, record['order']['symbol'], record['timestamp'])
-                    if veto:
-                        db.execute('INSERT INTO deliveries VALUES (?,?,?,?,?,?,?,?)',
-                            (record['attempt_id'], record['result']['ticket'], 'FILTERED', None,
-                             '', record['order']['symbol'], utcnow().isoformat(), veto))
-                        db.commit()
-                        outcomes.append(veto)
-                        event('Filtro volatilidade Real', 'BLOQUEADO', veto,
-                              details={'attempt_id': record['attempt_id'], 'symbol': record['order']['symbol']})
-                        continue
                     params = (record['order'].get('plan_snapshot') or {}).get('stop_management_parameters') or {}
                     pair = params.get('m23_m29_pair_original_ticket')
                     if pair and record.get('parallel'):

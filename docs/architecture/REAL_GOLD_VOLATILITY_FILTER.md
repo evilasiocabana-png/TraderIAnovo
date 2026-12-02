@@ -1,5 +1,10 @@
 # Filtro opcional de volatilidade do ouro na Real
 
+**SUPERADO por correcao de escopo do usuario em 02/12/2026.** O filtro agora
+pertence a Demo antes do despacho paralelo. Consultar
+[contrato atual](DEMO_GOLD_VOLATILITY_FILTER.md). O restante deste documento e
+registro historico da proposta exclusiva da Real, que nao deve ser ativada.
+
 Missao `20261202_REAL_GOLD_VOLATILITY_FILTER`, autorizada para preparacao e testes.
 **Nao ativado; nenhum painel, terminal ou executor foi reiniciado nesta missao.**
 Versao: `REAL_GOLD_CLOSED_M5_V1`. Ausencia de configuracao significa desligado.

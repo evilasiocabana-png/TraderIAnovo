@@ -1024,6 +1024,10 @@ mt5.shutdown()
     @paired_submit
     def submit_order(self, order: ExecutionOrder) -> ExecutionResult:
         """Converte ExecutionOrder em request MT5 para a conta configurada."""
+        from application.demo_gold_volatility import entry_rejection as gold_entry_rejection
+        gold_error = gold_entry_rejection(self, order)
+        if gold_error:
+            return ExecutionResult(False, 'REJECTED', gold_error)
         if self.execution_account.mode == 'REAL' and os.getenv('TRADERIA_REAL_FOLLOW_DEMO') == '1':
             from application.demo_real_follower import validation_error
             error = validation_error(self, order)
@@ -1228,14 +1232,11 @@ mt5.shutdown()
                 )
                 self._write_log(order, result)
                 return result
-            if self.execution_account.mode == 'REAL' and os.getenv('TRADERIA_REAL_FOLLOW_DEMO') == '1':
-                from application.real_gold_volatility import entry_rejection
-                context = getattr(self, '_demo_follow_context', None) or {}
-                error = entry_rejection(self, order.symbol, (context.get('record') or {}).get('timestamp'))
-                if error:
-                    result = ExecutionResult(False, 'REJECTED', error)
-                    self._write_log(order, result)
-                    return result
+            gold_error = gold_entry_rejection(self, order)
+            if gold_error:
+                result = ExecutionResult(False, 'REJECTED', gold_error)
+                self._write_log(order, result)
+                return result
             pending_replacement = self._replace_pending_stop_order_locked(order)
             if pending_replacement is not None:
                 self._write_log(order, pending_replacement)
@@ -3724,16 +3725,14 @@ mt5.shutdown()
         )
         if entry and not weekly_entry_allowed(str(request.get("symbol", ""))):
             return _ExecutionSendException(RuntimeError("Agenda semanal fechada para este ativo; somente BTCUSD liberado."))
-        if entry and self.execution_account.mode == 'REAL' and os.getenv('TRADERIA_REAL_FOLLOW_DEMO') == '1':
-            from application.real_gold_volatility import entry_rejection
-            context = getattr(self, '_demo_follow_context', None) or {}
-            error = entry_rejection(self, str(request.get('symbol', '')),
-                                    (context.get('record') or {}).get('timestamp'))
-            if error:
-                # Known local veto before order_send, not an uncertain broker
-                # response: do not strand the follower in CLAIMED.
-                return SimpleNamespace(retcode=10013, comment=error, order=0, deal=0)
         source_order = getattr(self, '_parallel_source_order', None)
+        if entry and self.execution_account.mode == 'DEMO' and str(request.get('symbol', '')).upper() == 'XAUUSD':
+            from application.demo_gold_volatility import entry_rejection as gold_entry_rejection
+            candidate = source_order or SimpleNamespace(symbol='XAUUSD', side='',
+                                                        operational_model='', plan_snapshot={})
+            error = gold_entry_rejection(self, candidate)
+            if error:
+                return SimpleNamespace(retcode=10013, comment=error, order=0, deal=0)
         if entry and source_order is not None and self.execution_account.mode == 'DEMO':
             from application.parallel_account_dispatch import publish
             self._parallel_intent = publish(self, source_order)

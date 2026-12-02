@@ -144,7 +144,7 @@ Responsabilidade:
   Eles reutilizam resultado pesado persistido e nao recalculam pesquisa no ciclo leve.
 - M1-M2 e M4-M7 preservam entrada, SL inicial, TP e RR fixos do plano de origem
   sob `RESEARCH_FIXED_SL_TP`; o M3 possui gestao propria pelo RSI14/50.
-- Os IDs históricos M8-M14 reutilizavam, respectivamente, as entradas M1-M7 e
+- Os IDs histÃ³ricos M8-M14 reutilizavam, respectivamente, as entradas M1-M7 e
   permanecem aposentados. Eles mudavam somente a
   gestao pos-entrada para `DYNAMIC_PROTECT_ONLY`.
 - Nas variantes M8-M14, antes de 1,50R o SL inicial e preservado; depois, o
@@ -393,17 +393,17 @@ O SL fica `0,01` alem do ultimo pivo M5 confirmado por dois candles de cada
 lado e nao existe TP fixo. O Position Manager executa Full Exit se candle M5
 fechado confirmar RSI14 de 70 para baixo em BUY ou de 30 para cima em SELL, ou
 se SMA20/SMA50 inverterem. A reentrada usa Buy Stop/Sell Stop exatamente no
-extremo do último candle M5 fechado, com RSI50 e direção das médias válidos. Contrato completo em
+extremo do Ãºltimo candle M5 fechado, com RSI50 e direÃ§Ã£o das mÃ©dias vÃ¡lidos. Contrato completo em
 `docs/architecture/OPERATIONAL_MODEL_M8_XAU_M5_SMA_RSI_REENTRY.md`.
 
-## Família ativa M8-M12 — setups A-E
+## FamÃ­lia ativa M8-M12 â€” setups A-E
 
-M8 é o setup A sem filtro adicional. M9/Setup B acrescenta ADX14 > 25.
-M10/Setup C acrescenta distância `abs(SMA20-SMA50)/ATR14 >= 0,25`.
-M11/Setup D acrescenta inclinação direcional da SMA50 em um candle,
-normalizada pelo ATR14, `>= 0,05`. M12/Setup E exige os três filtros ao mesmo
+M8 Ã© o setup A sem filtro adicional. M9/Setup B acrescenta ADX14 > 25.
+M10/Setup C acrescenta distÃ¢ncia `abs(SMA20-SMA50)/ATR14 >= 0,25`.
+M11/Setup D acrescenta inclinaÃ§Ã£o direcional da SMA50 em um candle,
+normalizada pelo ATR14, `>= 0,05`. M12/Setup E exige os trÃªs filtros ao mesmo
 tempo. Entrada, SL estrutural e Full Exit permanecem iguais ao M8, mas cada
-modelo possui identidade e auditoria próprias. Os IDs M8-M12 anteriores não
+modelo possui identidade e auditoria prÃ³prias. Os IDs M8-M12 anteriores nÃ£o
 foram reativados. Contrato completo em
 `docs/architecture/OPERATIONAL_MODELS_M8_M12_XAU_TREND_FILTERS.md`.
 
@@ -430,11 +430,11 @@ candle fechado, sem EARLY_EXIT ou FULL_EXIT. Contrato oficial em
 
 ## Regra De Correcao Interligada
 
-## Família ativa M13-M17 — 17 pares Forex/M5
+## FamÃ­lia ativa M13-M17 â€” 17 pares Forex/M5
 
-M13-M17 replicam os setups A-E de M8-M12 nos 17 pares Forex canônicos, com
+M13-M17 replicam os setups A-E de M8-M12 nos 17 pares Forex canÃ´nicos, com
 buffer de um pip adaptado ao par e estado independente por modelo/par. Entrada
-inicial, reentrada Stop, saída RSI 70/30, inversão SMA e filtros são avaliados
+inicial, reentrada Stop, saÃ­da RSI 70/30, inversÃ£o SMA e filtros sÃ£o avaliados
 em M5 fechado. XAUUSD/BTCUSD ficam fora do escopo e conta real segue bloqueada.
 Contrato: `docs/architecture/OPERATIONAL_MODELS_M13_M17_FOREX_TREND_FILTERS.md`.
 
@@ -611,9 +611,9 @@ todas no mesmo ciclo e envia cada ordem sequencialmente ao provider. Nenhuma
 fonte ganha prioridade por encerrar antecipadamente a passagem do lote.
 O contrato V2 nao le o estado de entrada/reentrada do antigo M25 multiativo,
 mas preserva seus arquivos e logs como historico.
-O contrato V5 mantém a distância `abs(SMA20-SMA50)/ATR14` apenas como leitura
-informativa no último M5 fechado da janela compartilhada de 200 velas. A
-distância não bloqueia `INITIAL`, `REENTRY` ou plano-fonte.
+O contrato V5 mantÃ©m a distÃ¢ncia `abs(SMA20-SMA50)/ATR14` apenas como leitura
+informativa no Ãºltimo M5 fechado da janela compartilhada de 200 velas. A
+distÃ¢ncia nÃ£o bloqueia `INITIAL`, `REENTRY` ou plano-fonte.
 ### Saida teorica: lado de posicoes e ordens pendentes
 
 A tabela `Saida Teorica MT5` pode manter visiveis posicoes `ABERTA` e ordens
@@ -683,3 +683,10 @@ incluindo idempotencia, expiracao, saidas, sizing, um tick e despacho paralelo.
 - Testes offline isolados: 390 testes e 11 subtestes aprovados; fixture de 02/12 com 140 prefixos causais e reinicios. Custo CPU ~22 ms para 3444 candles e 0,017 ms incremental; nao inclui consulta MT5 nem latencia operacional completa.
 - Atribuicao exploratoria das operacoes 600-1379 resultou US$ 15757,44 versus US$ 12417,14 sem filtro; 51 excluidas, 10 vencedoras. Nao reproduz US$ 15538,34 do prototipo externo e nao valida a estimativa de US$ 152,80 na Real. Sem backtest integral de cestas/canais nem promessa de ganho. Dados pesados e resultados locais fora do Git.
 - Contrato, ativacao, reversao e limites em docs/architecture/REAL_GOLD_VOLATILITY_FILTER.md. PENDENTE: usuario carregar versao do painel/executor e decidir ativacao; nenhuma confirmacao de funcionamento ao vivo deste filtro. Alteracoes locais preexistentes de memoria/supervisor e pesquisas excluidas do commit.
+### 2026-12-02 - Correcao de escopo: volatilidade na Demo antes de compartilhar
+- Usuario confirmou "E assim que eu quero": filtrar XAUUSD na Demo e compartilhar apenas a decisao liberada com a Real em paralelo. Substitui a proposta exclusiva da Real. Contrato atual: docs/architecture/DEMO_GOLD_VOLATILITY_FILTER.md.
+- Removidos os vetos de volatilidade do follower/worker Real. Provider Demo verifica antes de substituir pendencia e imediatamente antes de publicar/enviar; bloqueio impede tanto a ordem Demo quanto o sinal Real. Original e reforcos, BUY/SELL. Real mantem TP um tick quando houver, lotes/cesta e saidas existentes.
+- Regra M5/ATR/SMA preservada. Journal pequeno descarta sinais bloqueados inclusive apos liberar, desativar e reiniciar. Sinal novo exige candle fechado posterior a liberacao. Posicoes, pendencias existentes, SL/TP e outros ativos preservados; sem fila ou envio automatico na liberacao.
+- Validacao isolada: 391 testes e 11 subtestes passaram. Inclui veto antes do despacho, liberacao antes do aceite Demo, ausencia de segundo veto Real, fixture causal 02/12, saidas/SL/TP e um tick. Nao foi executado backtest completo da nova politica conjunta de cestas/canais.
+- Configuracao antiga exclusiva Real desativada. Solicitacao local Demo salva enabled=true, DEMO_GOLD_CLOSED_M5_V2, conta Demo do supervisor. Ainda SEM comprovacao de carregamento no processo Demo (recibo inexistente as 16:47 BRT). Nao confundir configuracao com ativacao. Nenhum processo reiniciado e nenhuma ordem enviada para teste. O antigo passo de reiniciar SOMENTE a Real esta superado; e necessario carregar a versao nova no painel/processo Demo.
+- Arquivos runtime permanecem fora do Git. Alteracoes locais preexistentes de memoria/supervisor e pesquisas preservadas e excluidas da missao.

@@ -1,16 +1,26 @@
 """Opt-in XAUUSD entry veto. No order sending, cancellation or exit management."""
 from dataclasses import asdict, dataclass, field
+import hashlib
+import sqlite3
+from threading import RLock
 from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
 import time
 
-from core.dual_mt5 import REAL_ROOT, REAL_LOGIN, REAL_SERVER, write_json
+from core.dual_mt5 import PROJECT, write_json
 
-VERSION = 'REAL_GOLD_CLOSED_M5_V1'
-CONFIG = REAL_ROOT / 'gold_volatility_config.json'
-STATE = REAL_ROOT / 'gold_volatility_state.json'
+VERSION = 'DEMO_GOLD_CLOSED_M5_V2'
+ROOT = PROJECT / '.traderia/runtime'
+CONFIG = ROOT / 'gold_volatility_config.json'
+STATE = ROOT / 'gold_volatility_state.json'
+STATUS = ROOT / 'gold_volatility_status.json'
+_LOCK = RLock()
+
+def configured_identity():
+    cfg = json.loads((ROOT / 'supervisor_config.json').read_text(encoding='utf-8'))
+    return str(cfg['login']), str(cfg['server'])
 
 
 def read_config(path=None):
@@ -19,16 +29,17 @@ def read_config(path=None):
         return {'enabled': False}
     value = json.loads(path.read_text(encoding='utf-8'))
     if (not isinstance(value, dict) or type(value.get('enabled')) is not bool
-            or value.get('version') != VERSION or value.get('login') != REAL_LOGIN
-            or value.get('server') != REAL_SERVER):
+            or value.get('version') != VERSION or value.get('mode') != 'DEMO'
+            or not value.get('login') or not value.get('server')):
         raise ValueError('Configuracao do filtro de ouro invalida')
     return value
 
 
 def set_enabled(enabled, path=None):
     """Called only by the explicit UI submit; never launches a worker."""
+    login, server = configured_identity()
     write_json(Path(path or CONFIG), dict(enabled=bool(enabled), version=VERSION,
-               login=REAL_LOGIN, server=REAL_SERVER,
+               mode='DEMO', login=login, server=server,
                updated_at=datetime.now(timezone.utc).isoformat()))
 
 
@@ -44,6 +55,19 @@ def bar_dict(row):
             or bar['high'] < max(bar['open'], bar['close']) or bar['low'] > bar['high']):
         raise ValueError('Candle M5 invalido')
     return bar
+
+
+def signal_time(order, offset):
+    """Snapshot candle_time is broker-clock OPEN of the signal's closed bar."""
+    snapshot = order.plan_snapshot or {}
+    timeframe = str(snapshot.get('timeframe') or '').upper()
+    periods = {'M1': 60, 'M5': 300, 'M15': 900, 'M30': 1800, 'H1': 3600, 'H4': 14400, 'D1': 86400}
+    if timeframe not in periods:
+        raise ValueError('Timeframe do novo sinal nao confirmado')
+    stamp = datetime.fromisoformat(str(snapshot.get('candle_time', '')).replace('Z', '+00:00'))
+    # Naive snapshot timestamps represent the same raw MT5 broker clock.
+    stamp = stamp.replace(tzinfo=timezone.utc) if stamp.tzinfo is None else stamp
+    return datetime.fromtimestamp(stamp.timestamp() + periods[timeframe] - offset, timezone.utc).isoformat()
 
 
 @dataclass
@@ -104,7 +128,7 @@ class GoldVolatilityGuard:
     """One candle read per closed M5, persisted state across worker restarts.
 
     Disabled: no market reads or state writes. Enabled errors veto only new gold
-    orders. The provider is the existing Real connection, never another login.
+    orders. The provider is the existing Demo connection, never another login.
     """
     def __init__(self, config_path=None, state_path=None):
         self.config_path = Path(config_path or CONFIG)
@@ -121,8 +145,8 @@ class GoldVolatilityGuard:
         if not self.state_path.exists():
             return ChannelPause()
         data = json.loads(self.state_path.read_text(encoding='utf-8'))
-        if (data.get('version') != VERSION or data.get('login') != REAL_LOGIN
-                or data.get('server') != REAL_SERVER):
+        if (data.get('version') != VERSION or data.get('login') != self.config['login']
+                or data.get('server') != self.config['server']):
             raise ValueError('Estado do filtro pertence a outra versao/conta')
         model = ChannelPause(**data['model'])
         # Validate persisted evidence, never silently clear an active pause.
@@ -154,6 +178,12 @@ class GoldVolatilityGuard:
             if not force and not changed and now < self.next_market and not self.error:
                 self.next_check = min(self.next_check, self.next_market)
                 return
+            account = provider.mt5.account_info()
+            if (getattr(provider.execution_account, 'mode', None) != 'DEMO'
+                    or str(getattr(account, 'login', '')) != self.config['login']
+                    or getattr(account, 'server', None) != self.config['server']
+                    or getattr(account, 'trade_mode', None) != 0):
+                raise ValueError('Conta Demo do filtro nao confirmada')
             tick = provider.mt5.symbol_info_tick('XAUUSD')
             stamp = float(getattr(tick, 'time', 0))
             offset = round((stamp - now) / 3600) * 3600
@@ -188,8 +218,8 @@ class GoldVolatilityGuard:
             for bar in closed:
                 if last is None or bar['time'] > last:
                     model.advance(bar)
-            write_json(self.state_path, dict(version=VERSION, login=REAL_LOGIN,
-                       server=REAL_SERVER, model=asdict(model), offset=offset,
+            write_json(self.state_path, dict(version=VERSION, login=self.config['login'],
+                       server=self.config['server'], model=asdict(model), offset=offset,
                        updated_at=datetime.fromtimestamp(now, timezone.utc).isoformat()))
             self.model, self.offset, self.checked = model, offset, now
             self.error = None
@@ -232,9 +262,52 @@ class GoldVolatilityGuard:
                     last_closed_m5=self.model.bars[-1]['time'] if self.model and self.model.bars else None)
 
 
-def entry_rejection(provider, symbol, signal_time):
-    guard = getattr(provider, '_gold_volatility_guard', None)
-    if guard is None:
-        guard = GoldVolatilityGuard()
-        provider._gold_volatility_guard = guard
-    return guard.rejection(provider, symbol, signal_time)
+def entry_rejection(provider, order):
+    """Demo admission before publication; Real never recalculates this veto.
+
+    A durable rejection key prevents retry of the same signal after unpausing,
+    disabling the filter or restarting. No rejected signal is put in a queue.
+    """
+    if (getattr(provider.execution_account, 'mode', None) != 'DEMO'
+            or str(order.symbol).upper() != 'XAUUSD'):
+        return None
+    with _LOCK:
+        guard = getattr(provider, '_gold_volatility_guard', None)
+        if guard is None:
+            guard = GoldVolatilityGuard()
+            provider._gold_volatility_guard = guard
+        guard.refresh(provider)
+        journal = guard.state_path.with_name('gold_volatility_rejected.sqlite3')
+        if not guard.error and not guard.config['enabled'] and not journal.exists():
+            return None
+        snapshot = order.plan_snapshot or {}
+        key = hashlib.sha256(json.dumps([order.symbol, order.side, order.operational_model,
+                                        snapshot.get('timeframe'), snapshot.get('candle_time')],
+                                       sort_keys=True).encode()).hexdigest()
+        reason = None
+        try:
+            if journal.exists():
+                with sqlite3.connect(journal, timeout=.1) as db:
+                    found = db.execute('SELECT reason FROM rejected WHERE id=?', (key,)).fetchone()
+                if found:
+                    return 'Sinal de ouro ja descartado pelo filtro; aguarda novo sinal.'
+            if guard.error:
+                reason = 'Filtro ouro Demo: ' + guard.error
+            elif guard.config['enabled']:
+                stamp = signal_time(order, guard.offset or 0)
+                reason = guard.rejection(provider, order.symbol, stamp)
+            if reason:
+                journal.parent.mkdir(parents=True, exist_ok=True)
+                with sqlite3.connect(journal, timeout=.1) as db:
+                    db.execute('CREATE TABLE IF NOT EXISTS rejected (id TEXT PRIMARY KEY, reason TEXT NOT NULL)')
+                    db.execute('INSERT OR IGNORE INTO rejected VALUES (?,?)', (key, reason))
+            now = time.time()
+            if now - getattr(guard, '_reported_at', 0) >= 1:
+                write_json(guard.state_path.with_name('gold_volatility_status.json'),
+                           dict(guard.status(), last_rejection=reason, pid=__import__('os').getpid(),
+                                config_updated_at=guard.config.get('updated_at'),
+                                updated_at=datetime.fromtimestamp(now, timezone.utc).isoformat()))
+                guard._reported_at = now
+        except (OSError, ValueError, TypeError, sqlite3.Error) as exc:
+            return 'Filtro ouro Demo: evidencia/journal indisponivel; ' + str(exc)
+        return reason

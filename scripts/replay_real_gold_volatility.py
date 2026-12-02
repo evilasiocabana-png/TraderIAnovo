@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from application.real_gold_volatility import ChannelPause, VERSION
+from application.demo_gold_volatility import ChannelPause, VERSION
 
 
 def replay(bars, cutoff):
