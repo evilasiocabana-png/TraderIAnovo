@@ -436,6 +436,24 @@ class MT5DemoExecutionProvider:
             return []
         return list(rates)
 
+    def get_gold_filter_candles(self, limit: int, *, fresh: bool = False) -> list[object]:
+        """Bounded read for the filter; never promote a cached forming candle."""
+        if self._external_reads_enabled():
+            account = self.mt5.account_info()
+            payload = self._external_mt5_read(
+                "candles", symbol="XAUUSD", timeframe="M5", limit=limit,
+                closed_only=True, expected_login=getattr(account, "login", None),
+                expected_server=getattr(account, "server", None),
+                _fresh=fresh, _timeout_seconds=2.0,
+            )
+            if not payload.get("ok"):
+                raise RuntimeError("Leitura fechada M5 do filtro indisponivel")
+            return [SimpleNamespace(**dict(row)) for row in payload.get("rows", [])]
+        rates = self.mt5.copy_rates_from_pos("XAUUSD", self.mt5.TIMEFRAME_M5, 1, limit)
+        if rates is None:
+            raise RuntimeError("Leitura fechada M5 do filtro indisponivel")
+        return list(rates)
+
     def _external_reads_enabled(self) -> bool:
         return (
             os.getenv("TRADERIA_MT5_EXECUTION_READ_EXTERNAL_PROCESS_ENABLED", "0")
@@ -451,7 +469,7 @@ class MT5DemoExecutionProvider:
             )
         return [SimpleNamespace(**dict(row)) for row in payload.get("rows", [])]
 
-    def _external_mt5_read(self, action: str, **kwargs: Any) -> dict[str, Any]:
+    def _external_mt5_read(self, action: str, *, _fresh: bool = False, _timeout_seconds: float | None = None, **kwargs: Any) -> dict[str, Any]:
         request = {
             "action": str(action),
             "terminal_path": resolve_mt5_terminal_path(),
@@ -464,9 +482,9 @@ class MT5DemoExecutionProvider:
             float(os.getenv("TRADERIA_MT5_EXECUTION_READ_CACHE_SECONDS", "2")),
             0.0,
         )
-        if cached and time.monotonic() - cached[0] <= ttl:
+        if not _fresh and cached and time.monotonic() - cached[0] <= ttl:
             return dict(cached[1])
-        shared = get_mt5_external_cache(shared_cache_key, ttl_seconds=ttl)
+        shared = None if _fresh else get_mt5_external_cache(shared_cache_key, ttl_seconds=ttl)
         if isinstance(shared, dict):
             # Keep the shared cache's original age; do not renew its lifetime
             # merely by copying it into this adapter.
@@ -487,6 +505,13 @@ if not ok:
     print(json.dumps({"ok": False, "rows": [], "message": str(mt5.last_error())}))
     raise SystemExit(0)
 
+if request.get("closed_only"):
+    account = mt5.account_info()
+    if (not account or account.login != request.get("expected_login")
+            or account.server != request.get("expected_server") or account.trade_mode != 0):
+        mt5.shutdown()
+        print(json.dumps({"ok": False, "rows": [], "message": "Demo identity mismatch"}))
+        raise SystemExit(0)
 action = request.get("action")
 if action == "positions":
     symbol = str(request.get("symbol") or "")
@@ -501,7 +526,7 @@ elif action == "candles":
     rates = None if timeframe is None else mt5.copy_rates_from_pos(
         str(request.get("symbol") or ""),
         timeframe,
-        0,
+        1 if request.get("closed_only") else 0,
         max(int(request.get("limit") or 1), 1),
     )
     rows = []
@@ -572,6 +597,8 @@ mt5.shutdown()
             float(os.getenv("TRADERIA_MT5_EXECUTION_READ_TIMEOUT_SECONDS", "5")),
             1.0,
         )
+        if _timeout_seconds is not None:
+            timeout_seconds = min(timeout_seconds, max(0.1, _timeout_seconds))
         # Risk reads may wait for an in-flight operational query, but queueing
         # and the new native read share one deadline. Never use stale positions.
         deadline = time.monotonic() + timeout_seconds

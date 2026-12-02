@@ -139,3 +139,16 @@ def test_periodic_and_closed_candle_required_even_with_fresh_entry_receipt(mutat
     result = evaluate(cfg, receipt, panel_pid=12, now=NOW)
     assert result['status'] == 'PENDING'
     assert 'candidato de ouro' not in result['explanation']
+
+
+def test_recovery_removes_current_error_only_after_verified_current_candle():
+    cfg, receipt = evidence()
+    receipt['recovery']={'status':'CONFIRMED','confirmed_at':NOW.timestamp()}
+    result=evaluate(cfg,receipt,panel_pid=12,now=NOW)
+    assert result['status']=='OK' and result['corrected']=='SIM'
+    observation=healthy();observation['gold_volatility']=result
+    row=next(r for r in assess(observation,now=NOW)['checks'] if r['name']==NAME)
+    assert row['corrected']=='SIM'
+    receipt['error']='still broken'
+    result=evaluate(cfg,receipt,panel_pid=12,now=NOW)
+    assert result['status']=='FAIL' and result['corrected'] is None

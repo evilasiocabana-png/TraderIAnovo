@@ -95,3 +95,14 @@ def test_expired_queue_budget_does_not_start_native_read(setup, monkeypatch):
     result = provider._external_mt5_read('positions')
     assert result['ok'] is False and result['reason'] == 'MT5_READ_TIMEOUT'
     start.assert_not_called()
+
+
+def test_repair_read_bypasses_both_caches_and_caps_wait(setup,monkeypatch):
+    provider,key=setup
+    provider.external_read_cache[key]=(99.0,{'ok':True,'rows':['old']})
+    monkeypatch.setattr(module,'get_mt5_external_cache',lambda *a,**kw:{'ok':True,'rows':['old']})
+    monkeypatch.setattr(module,'mt5_external_process_slot',lambda **kw:nullcontext(True))
+    process=Mock();process.communicate.return_value=('{"ok":true,"rows":["fresh"]}','')
+    monkeypatch.setattr(module.subprocess,'Popen',Mock(return_value=process))
+    assert provider._external_mt5_read('m29_sequence',_fresh=True,_timeout_seconds=2)['rows']==['fresh']
+    process.communicate.assert_called_once_with(timeout=2)

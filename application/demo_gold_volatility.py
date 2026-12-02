@@ -17,6 +17,13 @@ CONFIG = ROOT / 'gold_volatility_config.json'
 STATE = ROOT / 'gold_volatility_state.json'
 STATUS = ROOT / 'gold_volatility_status.json'
 _LOCK = RLock()
+REPAIR_MAX_BARS = 200
+REPAIR_RETRY_SECONDS = 300
+
+
+class CandleDataError(ValueError):
+    pass
+
 
 def configured_identity():
     cfg = json.loads((ROOT / 'supervisor_config.json').read_text(encoding='utf-8'))
@@ -141,6 +148,8 @@ class GoldVolatilityGuard:
         self.periodic_checked = 0.0
         self.next_check = 0.0
         self.next_market = 0.0
+        self.checkpoints = []
+        self.recovery = {}
 
     def _restore(self):
         if not self.state_path.exists():
@@ -161,6 +170,12 @@ class GoldVolatilityGuard:
         if model.active and (not model.anchor or not math.isfinite(model.anchor) or model.anchor <= 0):
             raise ValueError('ATR pre-pico persistido invalido')
         self.offset = data['offset']
+        self.checkpoints = data.get('checkpoints', [])[-3:]
+        recovery_path = self.state_path.with_name('gold_volatility_recovery.json')
+        if recovery_path.exists():
+            recovery = json.loads(recovery_path.read_text(encoding='utf-8'))
+            if recovery.get('login') == self.config['login'] and recovery.get('server') == self.config['server']:
+                self.recovery = recovery
         return model
 
     def refresh(self, provider, *, now=None, force=False):
@@ -201,7 +216,32 @@ class GoldVolatilityGuard:
             count = 5000 if last is None else max(30, int((broker_now - last) / 300) + 2)
             if count > 10000:
                 raise ValueError('Lacuna longa no filtro; reconciliacao de historico necessaria')
-            rows = provider.get_recent_candles('XAUUSD', 'M5', count)
+            expected = int(broker_now // 300) * 300 - 300
+            # Include overlap and up to three checkpoint windows for local repair.
+            if last is not None:
+                count = max(30, int((broker_now - last) / 300) + 26)
+            try:
+                closed = self._window(provider, count, broker_now)
+                model, checkpoints = self._advance_window(closed)
+                self._save(model, checkpoints, offset, now)
+                if self.recovery.get('status') in ('ATTEMPTED', 'FAILED'):
+                    self._record_recovery(status='CONFIRMED', confirmed_at=now, error=None,
+                                          bars_read=len(closed), bars_recomputed=self._recomputed,
+                                          confirmation='NEXT_VALID_READ')
+            except CandleDataError as exc:
+                self._repair(provider, count, broker_now, offset, now, str(exc))
+            self.error = None
+            self.next_market = (expected + 600) - offset
+            self.next_check = min(self.next_check, self.next_market)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RuntimeError) as exc:
+            self.error = str(exc)
+            self.next_market = 0
+
+    def _window(self, provider, count, broker_now, *, fresh=False):
+        try:
+            reader = getattr(provider, 'get_gold_filter_candles', None)
+            rows = (reader(count, fresh=fresh) if callable(reader)
+                    else provider.get_recent_candles('XAUUSD', 'M5', count))
             bars = [bar_dict(row) for row in rows]
             if any(a['time'] >= b['time'] for a, b in zip(bars, bars[1:])):
                 raise ValueError('Janela M5 duplicada ou fora de ordem')
@@ -209,26 +249,88 @@ class GoldVolatilityGuard:
             expected = int(broker_now // 300) * 300 - 300
             if len(closed) < 20 or closed[-1]['time'] != expected:
                 raise ValueError('Janela M5 incompleta ou desatualizada')
-            if last is not None:
-                overlap = next((b for b in closed if b['time'] == last), None)
-                if overlap != self.model.bars[-1]:
-                    raise ValueError('Historico M5 mudou ou perdeu continuidade')
-            # Work on a copy: failed persistence must not make an unrecorded
-            # release visible to entry decisions.
-            model = ChannelPause(**asdict(self.model))
-            for bar in closed:
-                if last is None or bar['time'] > last:
-                    model.advance(bar)
-            write_json(self.state_path, dict(version=VERSION, login=self.config['login'],
-                       server=self.config['server'], model=asdict(model), offset=offset,
-                       updated_at=datetime.fromtimestamp(now, timezone.utc).isoformat()))
-            self.model, self.offset, self.checked = model, offset, now
-            self.error = None
-            self.next_market = (expected + 600) - offset
-            self.next_check = min(self.next_check, self.next_market)
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RuntimeError) as exc:
-            self.error = str(exc)
-            self.next_market = 0
+            return closed
+        except (OSError, ValueError, TypeError, RuntimeError, AttributeError) as exc:
+            raise CandleDataError(str(exc)) from exc
+
+    def _advance_window(self, closed, *, repair=False):
+        model = ChannelPause(**asdict(self.model))
+        checkpoints = list(self.checkpoints)
+        current = {b['time']: b for b in closed}
+        differences = [b for b in model.bars if current.get(b['time']) != b]
+        self._repair_changed_bars = len(differences)
+        if differences:
+            if not repair:
+                raise CandleDataError('Historico M5 mudou ou perdeu continuidade')
+            first = differences[0]['time']
+            candidates = [c for c in checkpoints if c.get('bars') and c['bars'][-1]['time'] < first]
+            base = next((c for c in reversed(candidates)
+                         if all(current.get(b['time']) == b for b in c['bars'])), None)
+            if base is not None:
+                model = ChannelPause(**base)
+                checkpoints = []
+            elif len(differences) == 1 and differences[0] == model.bars[-1]:
+                # Migration of legacy state without checkpoints: changing ONLY
+                # the last close cannot change its ATR, touch, or shock if its
+                # bullish/nonbullish classification is unchanged. Next bars use
+                # the corrected previous close. Never infer an older pause state.
+                old = model.bars[-1]
+                new = current.get(old['time'])
+                if (not new or any(new[k] != old[k] for k in ('time','open','high','low'))
+                        or (new['close'] > new['open']) != (old['close'] > old['open'])):
+                    raise CandleDataError('Revisao exige checkpoint anterior indisponivel')
+                model.bars[-1] = dict(new)
+                checkpoints = []
+            else:
+                raise CandleDataError('Revisao fora dos checkpoints locais; requer verificacao')
+        last = model.bars[-1]['time'] if model.bars else None
+        self._recomputed = 0
+        new_bars = [bar for bar in closed if last is None or bar['time'] > last]
+        for index, bar in enumerate(new_bars):
+            if index >= len(new_bars) - 3:
+                checkpoints = (checkpoints + [asdict(model)])[-3:]
+            model.advance(bar)
+            self._recomputed += 1
+        # A revised past must not silently remove/change a frozen known episode.
+        if repair and self.model.anchor is not None:
+            if (model.triggered_at == self.model.triggered_at and model.anchor != self.model.anchor
+                    or model.triggered_at is None and self.model.triggered_at is not None):
+                raise CandleDataError('Revisao alteraria referencia pre-pico; requer verificacao')
+        return model, checkpoints
+
+    def _save(self, model, checkpoints, offset, now):
+        write_json(self.state_path, dict(version=VERSION, login=self.config['login'],
+                   server=self.config['server'], model=asdict(model), checkpoints=checkpoints,
+                   offset=offset, updated_at=datetime.fromtimestamp(now, timezone.utc).isoformat()))
+        self.model, self.checkpoints, self.offset, self.checked = model, checkpoints, offset, now
+
+    def _record_recovery(self, **fields):
+        self.recovery = dict(self.recovery, login=self.config['login'], server=self.config['server'], **fields)
+        write_json(self.state_path.with_name('gold_volatility_recovery.json'), self.recovery)
+        with self.state_path.with_name('gold_volatility_recovery.jsonl').open('a', encoding='utf-8') as log:
+            log.write(json.dumps(self.recovery, ensure_ascii=True) + '\n')
+
+    def _repair(self, provider, count, broker_now, offset, now, reason):
+        previous = self.recovery.get('attempted_at', 0)
+        if self.recovery.get('status') in ('ATTEMPTED', 'FAILED') and now - previous < REPAIR_RETRY_SECONDS:
+            raise CandleDataError(reason + '; reparo local aguarda intervalo entre tentativas')
+        started = time.perf_counter()
+        self._record_recovery(status='ATTEMPTED', attempted_at=now, confirmed_at=None,
+                              reason=reason, error=None, bars_read=0, bars_recomputed=0)
+        try:
+            if self.model is None or not self.model.bars or count > REPAIR_MAX_BARS:
+                raise CandleDataError('Trecho excede limite de reparo leve; requer verificacao')
+            closed = self._window(provider, count, broker_now, fresh=True)
+            model, checkpoints = self._advance_window(closed, repair=True)
+            self._save(model, checkpoints, offset, now)
+            self._record_recovery(status='CONFIRMED', confirmed_at=now, error=None,
+                                  bars_read=len(closed), changed_bars=self._repair_changed_bars,
+                                  bars_recomputed=self._recomputed,
+                                  elapsed_ms=round((time.perf_counter()-started)*1000, 2))
+        except (OSError, ValueError, TypeError, RuntimeError, KeyError) as exc:
+            self._record_recovery(status='FAILED', error=str(exc), confirmed_at=None,
+                                  elapsed_ms=round((time.perf_counter()-started)*1000, 2))
+            raise CandleDataError(str(exc)) from exc
 
     def rejection(self, provider, symbol, signal_time):
         if str(symbol).upper() != 'XAUUSD':
@@ -257,7 +359,7 @@ class GoldVolatilityGuard:
         return dict(version=VERSION, enabled=self.config['enabled'],
                     state='DATA_UNAVAILABLE' if self.error else 'DISABLED' if not self.config['enabled']
                     else 'PAUSED' if self.model and self.model.active else 'READY',
-                    error=self.error, checked_at=self.checked,
+                    error=self.error, recovery=dict(self.recovery), checked_at=self.checked,
                     periodic_checked_at=self.periodic_checked,
                     last_closed_m5_utc=(self.model.bars[-1]['time'] - self.offset
                         if self.model and self.model.bars and self.offset is not None else None),

@@ -730,3 +730,11 @@ Admissao de entrada -> mesmo guard atualizado -> publicacao paralela Demo/Real.
 Novo M5 fechado atualiza ATR/pausa mesmo sem candidato; supervisor le apenas o
 recibo compacto, exigindo heartbeat e candle atual. Nao introduz outro emissor
 ou muda a gestao de saida. Contrato: DEMO_GOLD_VOLATILITY_FILTER.md.
+
+## 2026-12-02 - Reparo localizado do filtro de ouro
+
+Falha de janela/continuidade -> releitura fechada sem cache (2 s, ate 200 barras)
+-> checkpoint verificado/reconciliacao restrita -> persistencia -> recibo atual
+-> supervisor confirma recuperacao e retira falha vigente, preservando auditoria.
+Nao reinicia servicos nem gera sinais; admissao normal continua antes do envio
+paralelo. Sem prova suficiente, ouro permanece bloqueado.

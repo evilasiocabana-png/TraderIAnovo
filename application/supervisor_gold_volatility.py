@@ -11,8 +11,17 @@ NAME = 'Filtro de volatilidade do ouro — Demo e Real'
 def evaluate(config, receipt, *, panel_pid=None, now=None):
     now = now or datetime.now(timezone.utc)
     def result(status, explanation):
+        recovery = receipt.get('recovery') or {}
+        corrected = None
+        if (status == 'OK' and receipt.get('enabled') is True
+                and receipt.get('state') in ('READY', 'PAUSED')
+                and recovery.get('status') == 'CONFIRMED'):
+            corrected = 'SIM'
+            explanation += ' Reparo local do filtro confirmado; histórico reconciliado e falha atual removida.'
+        elif status == 'FAIL' and recovery.get('status') in ('ATTEMPTED', 'FAILED'):
+            explanation += ' Reparo local acionado; ainda sem recuperação confirmada. Bloqueio do ouro mantido.'
         return dict(name=NAME, status=status, explanation=explanation,
-                    requested=config.get('enabled') is True,
+                    requested=config.get('enabled') is True, corrected=corrected, recovery=recovery,
                     observed_state=receipt.get('state'), observed_at=receipt.get('updated_at'),
                     action='Checagem passiva; não ativa, desativa, reinicia nem envia ordens. '
                            'A Demo filtra antes de compartilhar; a Real mantém TP um tick mais próximo.')
