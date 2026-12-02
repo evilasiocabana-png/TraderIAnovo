@@ -135,6 +135,9 @@ def observe():
     from application.supervisor_memory import observe as observe_memory
     observation['memory'] = observe_memory(ROOT, cycle_at=observation.get('cycle', {}).get('updated_at'),
         server_ok=observation['server_ok'], previous=read_json(STATE).get('memory'))
+    from application.supervisor_gold_volatility import observe as observe_gold
+    observation['gold_volatility'] = observe_gold(ROOT,
+        panel_pid=(observation['memory'].get('panel') or {}).get('pid'))
     return observation
 
 
@@ -197,9 +200,16 @@ def run_once(repair=True):
             state['actions'] = actions
             atomic_json(STATE, state)
             # Log transitions and periodic evidence, not one identical line per minute.
-            if old.get('status') != state['status'] or actions or age(old.get('last_event_at')) >= 600:
+            gold = state.get('gold_volatility', {})
+            old_gold = old.get('gold_volatility', {})
+            gold_changed = any(gold.get(key) != old_gold.get(key)
+                               for key in ('requested', 'observed_state', 'status'))
+            if old.get('status') != state['status'] or actions or gold_changed or age(old.get('last_event_at')) >= 600:
+                summary = display_state(state)['label']
+                if gold:
+                    summary += ' Filtro do ouro: ' + gold['explanation']
                 event('Supervisor automático', {'OK':'CONFIRMADO','FAIL':'FALHA','PENDING':'PENDENTE'}[state['status']],
-                    display_state(state)['label'], details={'checks':state['checks'],'actions':actions})
+                    summary, details={'checks':state['checks'],'actions':actions})
                 state['last_event_at'] = state['updated_at']
             else: state['last_event_at'] = old.get('last_event_at')
             atomic_json(STATE, state)

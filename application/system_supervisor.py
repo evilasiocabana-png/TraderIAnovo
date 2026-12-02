@@ -102,6 +102,10 @@ def assess(observation, previous=None, now=None):
         rows.append(check('Canais patrimoniais — atualização e referência',
             health.get('status', 'PENDING'), health.get('explanation', 'Aguardando evidência.'),
             action='Rastreio passivo; não reinicia processos nem altera regras ou ordens.', critical=False))
+    if 'gold_volatility' in observation:
+        gold = observation['gold_volatility']
+        rows.append(check(gold['name'], gold['status'], gold['explanation'],
+                          action=gold['action'], critical=False))
     if no_quotes:
         rows.append(check('Cotação e sessão dos ativos', 'PENDING',
             'Sem novo tick entre consultas também no terminal: ' + ', '.join(no_quotes) + '. Não foi interpretado como falha de cache; sessão requer confirmação.'))
@@ -121,6 +125,7 @@ def assess(observation, previous=None, now=None):
                 blocked_symbols=sorted(set(blocked_symbols)), markets=observation.get('markets', {}),
                 cycle_updated_at=observation.get('cycle', {}).get('updated_at'), operating=operating,
                 memory=observation.get('memory', {}),
+                gold_volatility=observation.get('gold_volatility', {}),
                 actions=[], next_check_seconds=60)
 
 

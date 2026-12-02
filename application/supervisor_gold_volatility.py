@@ -1,0 +1,91 @@
+"""Passive filter observability: no market reads, recomputation or repairs."""
+from datetime import datetime, timezone
+import json
+import math
+from pathlib import Path
+
+VERSION = 'DEMO_GOLD_CLOSED_M5_V2'
+NAME = 'Filtro de volatilidade do ouro — Demo e Real'
+
+
+def evaluate(config, receipt, *, panel_pid=None, now=None):
+    now = now or datetime.now(timezone.utc)
+    def result(status, explanation):
+        return dict(name=NAME, status=status, explanation=explanation,
+                    requested=config.get('enabled') is True,
+                    observed_state=receipt.get('state'), observed_at=receipt.get('updated_at'),
+                    action='Checagem passiva; não ativa, desativa, reinicia nem envia ordens. '
+                           'A Demo filtra antes de compartilhar; a Real mantém TP um tick mais próximo.')
+    enabled = config.get('enabled', False)
+    if type(enabled) is not bool:
+        return result('FAIL', 'Configuração do filtro inválida; não foi alterada automaticamente.')
+    if not enabled:
+        if receipt.get('enabled') is True:
+            return result('PENDING', 'Desligamento solicitado; a última avaliação ainda indicava filtro ligado. '
+                          'Aguardar confirmação da Demo, sem reaproveitar sinais descartados.')
+        return result('OK', 'Filtro desligado na configuração. Não acrescenta veto de volatilidade às novas entradas. '
+                      'Sinais anteriormente descartados não são reenviados.')
+    if config.get('version') != VERSION or config.get('mode') != 'DEMO':
+        return result('FAIL', 'Configuração não corresponde ao filtro na Demo antes do despacho paralelo.')
+    if not receipt:
+        return result('PENDING', 'Filtro solicitado ligado, mas ainda sem avaliação registrada na Demo. '
+                      'Configuração salva não comprova ativação; pode faltar carregar a versão ou surgir um candidato.')
+    if receipt.get('version') != VERSION or receipt.get('config_updated_at') != config.get('updated_at'):
+        return result('PENDING', 'A avaliação disponível não corresponde à configuração atual do filtro. '
+                      'Aguardar evidência da Demo; não considerar ativo apenas por estar configurado.')
+    if not panel_pid or receipt.get('pid') != panel_pid:
+        return result('PENDING', 'Avaliação do filtro ainda não vinculada ao processo atual da Demo; '
+                      'um registro anterior não confirma o processo atual.')
+    try:
+        stamp = datetime.fromisoformat(receipt['updated_at'])
+        elapsed = (now - stamp).total_seconds()
+    except (KeyError, ValueError, TypeError):
+        elapsed = float('inf')
+    if not 0 <= elapsed <= 180:
+        return result('PENDING', 'Sem avaliação recente do filtro na Demo. Ausência de candidato de ouro '
+                      'também pode explicar isso; não confirma falha nem liberação atual.')
+    state = receipt.get('state')
+    if state == 'DATA_UNAVAILABLE' or receipt.get('error'):
+        return result('FAIL', 'A Demo informou falha na evidência do filtro; o gate deve rejeitar novos sinais de ouro '
+                      'antes de compartilhar. Verificar dados e registro; saídas existentes são independentes.')
+    if receipt.get('enabled') is not True:
+        return result('PENDING', 'Ligado na configuração, mas a avaliação da Demo ainda não confirmou o filtro ligado.')
+    if state == 'PAUSED':
+        try:
+            atr, anchor = float(receipt['atr']), float(receipt['frozen_atr'])
+            if not math.isfinite(atr) or not math.isfinite(anchor) or atr <= 0 or anchor <= 0:
+                raise ValueError('invalid ATR')
+        except (KeyError, ValueError, TypeError):
+            return result('FAIL', 'Pausa registrada sem ATR válido; saúde do filtro não confirmada.')
+        touched = 'Toque na SMA20 já registrado.' if receipt.get('sma_touched') else 'Ainda aguarda toque na SMA20.'
+        return result('OK', 'Pausa por volatilidade confirmada na última avaliação da Demo: novos sinais de ouro, '
+                      f'inclusive reforços, são retidos antes de compartilhar. {touched} '
+                      f'ATR14 {atr:.4f}; limite de retomada {1.5*anchor:.4f}. '
+                      'Posições e pendências existentes continuam sob a gestão normal.')
+    if state == 'READY':
+        return result('OK', 'Filtro ligado e liberado para avaliar um novo sinal de ouro na última checagem da Demo. '
+                      'O sinal aprovado segue para as duas contas em paralelo; não reaproveita sinais bloqueados '
+                      'nem comprova execução das ordens.')
+    return result('PENDING', 'Estado do filtro não reconhecido; aguardar evidência válida da Demo.')
+
+
+def observe(root, *, panel_pid=None, now=None):
+    root = Path(root)
+    runtime = root / '.traderia/runtime'
+    try:
+        config_path = runtime / 'gold_volatility_config.json'
+        receipt_path = runtime / 'gold_volatility_status.json'
+        config = json.loads(config_path.read_text(encoding='utf-8-sig')) if config_path.exists() else {}
+        receipt = json.loads(receipt_path.read_text(encoding='utf-8-sig')) if receipt_path.exists() else {}
+        if not isinstance(config, dict) or not isinstance(receipt, dict):
+            raise ValueError('Objeto inválido')
+        if config.get('enabled') is True:
+            identity = json.loads((runtime / 'supervisor_config.json').read_text(encoding='utf-8-sig'))
+            if (str(config.get('login')) != str(identity.get('login'))
+                    or config.get('server') != identity.get('server')):
+                raise ValueError('Identidade Demo divergente')
+        return evaluate(config, receipt, panel_pid=panel_pid, now=now)
+    except (OSError, ValueError, TypeError) as exc:
+        return dict(name=NAME, status='FAIL', explanation='Não foi possível conferir a configuração/evidência '
+                    'do filtro de ouro: ' + str(exc),
+                    action='Verificar os arquivos do filtro; nenhuma alteração ou recuperação automática foi executada.')
