@@ -61,9 +61,10 @@ sinal; nao bloqueiam gestao de saida nem outros ativos.
 
 O formulario em **Contas MT5 â†’ Filtro de volatilidade â€” ouro na Demo e na Real**
 salva a solicitacao, mas nunca inicia processos. Mostra separadamente a
-solicitacao e a ultima avaliacao do gate. Sem candidato recente pode mostrar
-"sem verificacao recente", o que nao e prova de falha. Codigo carregado em
-arquivo nao comprova ativacao no processo.
+solicitacao e a ultima avaliacao do gate. O ciclo Demo avalia cada novo M5 fechado
+mesmo sem candidato. Falta de recibo recente indica acompanhamento ainda nao
+confirmado, independentemente de haver sinal. Codigo em arquivo nao comprova
+ativacao no processo.
 
 Para reverter: desmarcar e salvar. As ordens existentes continuam e sinais
 historicos descartados nao reaparecem. A configuracao exclusiva antiga da Real
@@ -90,3 +91,32 @@ valores nao constituem uma simulacao completa desta nova operacao conjunta.
 - Recibo real da Demo de 16:59:52 confirma DEMO_GOLD_CLOSED_M5_V2, enabled=true, READY, error=null e PID do painel atual. Toque SMA20 registrado; ATR14 3,1954 contra limite 6,3558 (referencia pre-pico 4,2372). Liberado para avaliar sinal NOVO, sem gerar ou reaproveitar ordem pela liberacao.
 - Executor Real permaneceu PID 18240, politica paralela V2 sem veto adicional, TP um tick e RECORDED_SOURCE_EXITS_V1. Nao foi reiniciado nesta ativacao. Configuracao exclusiva antiga da Real permanece desligada.
 - Confirmacao de configuracao/avaliacao em funcionamento, nao promessa de preenchimento ou de resultado financeiro. Nenhuma ordem foi provocada para teste.
+## Acompanhamento periodico independente de candidato
+
+`DashboardService.run_online_demo_robot_cycle` chama `periodic_check` no finally,
+apos risco/saidas/avaliacao do ciclo, quando o provider Demo foi habilitado.
+O ciclo existente (intervalo configurado, default 10 s, mais custo do ciclo) e o
+agendador: nao e uma promessa de latencia zero na virada de M5. A primeira
+passagem apos o fechamento avalia as novas barras. Admissao continua revalidando
+antes de publicar/enviar, mesmo se a passagem periodica ainda nao ocorreu.
+
+O mesmo guard e RLock atendem ambos os caminhos; sem recalculo dentro do M5.
+Recuperacao percorre todos os candles fechados intermediarios, mantendo a pausa
+persistida. Liberacao nunca cria sinal, fila ou ordem. Desligado por default nao
+consulta mercado nem grava estado; se houver recibo antigo, confirma desligamento.
+
+Recibo inclui `periodic_checked_at`, `checked_at` (ultima leitura de mercado) e
+`last_closed_m5_utc` (abertura do ultimo candle fechado, convertido do broker).
+Heartbeat gravado a cada 30 s e imediatamente apos nova leitura/erro/configuracao.
+Supervisor valida heartbeat <=180 s, PID/configuracao e candle esperado. Registro
+fresco com candle anterior ou sem evidencia periodica e PENDING, nunca READY
+confirmado. Erro de dados e FAIL; nao aciona reinicio nem bloqueio global.
+Quando Demo esta offline/agenda fechada, a checagem periodica nao roda; pendencia
+nao deve ser interpretada como candidato ausente ou liberacao atual.
+
+### 2026-12-02 - Checagem periodica M5 do filtro de ouro
+- Missao 20261202_DEMO_GOLD_PERIODIC_M5, autorizada pelo usuario. Ciclo online Demo chama a observacao ao terminar, inclusive sem candidato ou apos retorno antecipado da gestao de risco. Usa o mesmo guard, lock, estado e cache da admissao; nao cria processo, conexao ou emissor de ordens adicional.
+- A cada novo M5 fechado, processa incrementalmente os candles ainda nao avaliados; dentro do mesmo M5 reutiliza o calculo. Recibo compacto no maximo a cada 30 s, ou imediatamente quando a leitura/estado muda. Registra heartbeat periodico, instante da consulta e ultimo M5 fechado em UTC. Candle em formacao ignorado; faltas de dados continuam vetando ouro antes do despacho.
+- Supervisor exige evidencias recentes do ciclo periodico e do ultimo M5 fechado; falta de candidato deixa de justificar atraso. Sem novo reparo automatico, bloqueio global ou envio de ordens. Real, TP um tick, saidas, lotes e estrategia do filtro preservados.
+- Validacao isolada: 60 testes direcionados aprovados. Ampliada: 276 testes e 397 subtestes aprovados, quatro falhas reproduzidas na baseline HEAD sem a mudanca (Research Constants, dois contratos antigos M29 e snapshot da API). Nao alterados esses contratos fora do escopo. Testes sem conexao operacional ou ordens reais.
+- Codigo concluido; carregamento no processo Demo e evidencia periodica ao vivo ainda pendentes nesta etapa. Alteracoes preexistentes de memoria/supervisor e pesquisas preservadas fora do commit.

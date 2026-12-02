@@ -29,7 +29,7 @@ def evaluate(config, receipt, *, panel_pid=None, now=None):
         return result('FAIL', 'Configuração não corresponde ao filtro na Demo antes do despacho paralelo.')
     if not receipt:
         return result('PENDING', 'Filtro solicitado ligado, mas ainda sem avaliação registrada na Demo. '
-                      'Configuração salva não comprova ativação; pode faltar carregar a versão ou surgir um candidato.')
+                      'Configuração salva não comprova ativação; aguardar a checagem periódica do ciclo Demo.')
     if receipt.get('version') != VERSION or receipt.get('config_updated_at') != config.get('updated_at'):
         return result('PENDING', 'A avaliação disponível não corresponde à configuração atual do filtro. '
                       'Aguardar evidência da Demo; não considerar ativo apenas por estar configurado.')
@@ -42,14 +42,30 @@ def evaluate(config, receipt, *, panel_pid=None, now=None):
     except (KeyError, ValueError, TypeError):
         elapsed = float('inf')
     if not 0 <= elapsed <= 180:
-        return result('PENDING', 'Sem avaliação recente do filtro na Demo. Ausência de candidato de ouro '
-                      'também pode explicar isso; não confirma falha nem liberação atual.')
+        return result('PENDING', 'Sem avaliação recente do filtro na Demo. A checagem periódica deve ocorrer mesmo sem '
+                      'candidato; verificar continuidade do ciclo, sem assumir liberação atual.')
     state = receipt.get('state')
     if state == 'DATA_UNAVAILABLE' or receipt.get('error'):
         return result('FAIL', 'A Demo informou falha na evidência do filtro; o gate deve rejeitar novos sinais de ouro '
                       'antes de compartilhar. Verificar dados e registro; saídas existentes são independentes.')
     if receipt.get('enabled') is not True:
         return result('PENDING', 'Ligado na configuração, mas a avaliação da Demo ainda não confirmou o filtro ligado.')
+    try:
+        periodic_age = now.timestamp() - float(receipt['periodic_checked_at'])
+        if not 0 <= periodic_age <= 180:
+            raise ValueError('Periodic evidence stale')
+        last_closed = float(receipt['last_closed_m5_utc'])
+        checked = float(receipt['checked_at'])
+        expected = int(now.timestamp() // 300) * 300 - 300
+        if not (math.isfinite(last_closed) and last_closed % 300 == 0
+                and last_closed <= expected and last_closed + 300 <= checked <= now.timestamp()):
+            raise ValueError('Candle evidence invalid')
+        if last_closed != expected:
+            return result('PENDING', 'Aguarda avaliação do último M5 fechado. O ciclo pode estar em andamento; '
+                          'o estado anterior não confirma liberação atual. A entrada revalida antes de enviar.')
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return result('PENDING', 'Checagem periódica M5 ainda sem evidência atual válida. '
+                      'Uma avaliação de entrada isolada não comprova acompanhamento sem candidato.')
     if state == 'PAUSED':
         try:
             atr, anchor = float(receipt['atr']), float(receipt['frozen_atr'])
@@ -63,7 +79,7 @@ def evaluate(config, receipt, *, panel_pid=None, now=None):
                       f'ATR14 {atr:.4f}; limite de retomada {1.5*anchor:.4f}. '
                       'Posições e pendências existentes continuam sob a gestão normal.')
     if state == 'READY':
-        return result('OK', 'Filtro ligado e liberado para avaliar um novo sinal de ouro na última checagem da Demo. '
+        return result('OK', 'Filtro ligado; checagem periódica confirmou o último M5 fechado, liberado para avaliar um novo sinal de ouro. '
                       'O sinal aprovado segue para as duas contas em paralelo; não reaproveita sinais bloqueados '
                       'nem comprova execução das ordens.')
     return result('PENDING', 'Estado do filtro não reconhecido; aguardar evidência válida da Demo.')

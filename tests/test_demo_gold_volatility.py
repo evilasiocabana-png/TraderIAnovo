@@ -292,3 +292,116 @@ def test_released_demo_publishes_before_its_broker_response(monkeypatch):
     assert result.accepted
     published.assert_called_once()
     assert p._parallel_intent == 'shared-signal'
+
+
+def test_periodic_without_candidates_updates_once_per_m5_and_never_sends(tmp_path, monkeypatch):
+    guard = enabled_guard(tmp_path)
+    now = BASE + 30*300
+    rows = [bar(i) for i in range(30)]
+    p = fake_provider(rows, now)
+    p._gold_volatility_guard = guard
+    p.submit_order = Mock(side_effect=AssertionError('No order'))
+    p.mt5.order_send = Mock(side_effect=AssertionError('No order'))
+    assert g.periodic_check(p, now=now)['state'] == 'READY'
+    for offset in (10, 30, 90, 299):
+        assert g.periodic_check(p, now=now+offset)['state'] == 'READY'
+    assert p.get_recent_candles.call_count == 1
+    receipt_path = guard.state_path.with_name('gold_volatility_status.json')
+    receipt = json.loads(receipt_path.read_text())
+    assert receipt['periodic_checked_at'] == now+299
+    assert receipt['checked_at'] == now
+    assert receipt['last_closed_m5_utc'] == now-300
+    assert not guard.state_path.with_name('gold_volatility_rejected.sqlite3').exists()
+    rows.append(bar(30, 100, 105, 99, 104))
+    p.mt5.symbol_info_tick.return_value.time = now+300
+    assert g.periodic_check(p, now=now+300)['state'] == 'PAUSED'
+    assert p.get_recent_candles.call_count == 2
+    # Catch up through all closed bars without candidates; release does not send.
+    rows.extend([bar(31), bar(32)])
+    p.mt5.symbol_info_tick.return_value.time = now+900
+    assert g.periodic_check(p, now=now+900)['state'] == 'READY'
+    assert guard.model.released_at == now+600
+    p.submit_order.assert_not_called()
+    p.mt5.order_send.assert_not_called()
+    monkeypatch.setattr(g.time, 'time', lambda: now+900)
+    assert guard.rejection(p, 'XAUUSD', datetime.fromtimestamp(now+600, timezone.utc).isoformat())
+    # Restart preserves the latest closed bar and release, no replay/reset.
+    p._gold_volatility_guard = g.GoldVolatilityGuard(guard.config_path, guard.state_path)
+    assert g.periodic_check(p, now=now+901)['state'] == 'READY'
+    assert p._gold_volatility_guard.model.released_at == now+600
+
+
+def test_periodic_ignores_open_bar_then_retries_unavailable_closed_bar(tmp_path):
+    guard = enabled_guard(tmp_path)
+    now = BASE+30*300+150
+    rows = [bar(i) for i in range(30)] + [bar(30, 100, 140, 99, 135)]
+    p = fake_provider(rows, now)
+    p._gold_volatility_guard = guard
+    assert g.periodic_check(p, now=now)['state'] == 'READY'
+    p.mt5.symbol_info_tick.return_value.time = now+150
+    p.get_recent_candles.return_value = rows[:-1]
+    assert g.periodic_check(p, now=now+150)['state'] == 'DATA_UNAVAILABLE'
+    p.get_recent_candles.return_value = rows
+    p.mt5.symbol_info_tick.return_value.time = now+160
+    assert g.periodic_check(p, now=now+160)['state'] == 'PAUSED'
+
+
+@pytest.mark.parametrize('mode', ['DEMO', 'REAL'])
+def test_periodic_disabled_or_real_does_not_read_market_or_write(tmp_path, mode):
+    p = fake_provider([], BASE)
+    p.execution_account.mode = mode
+    g.periodic_check(p, now=BASE)
+    p.mt5.symbol_info_tick.assert_not_called()
+    p.get_recent_candles.assert_not_called()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_periodic_persistence_failure_cannot_claim_ready(tmp_path, monkeypatch):
+    guard = enabled_guard(tmp_path)
+    now = BASE+30*300
+    p = fake_provider([bar(i) for i in range(30)], now)
+    p._gold_volatility_guard = guard
+    original = g.write_json
+    def fail_receipt(path, payload):
+        if path.name == 'gold_volatility_status.json': raise OSError('disk')
+        original(path, payload)
+    monkeypatch.setattr(g, 'write_json', fail_receipt)
+    assert g.periodic_check(p, now=now)['state'] == 'DATA_UNAVAILABLE'
+    assert guard.next_market == 0
+
+
+@pytest.mark.parametrize('early_risk_exit', [False, True])
+def test_online_cycle_checks_without_candidate_after_risk_handling(early_risk_exit, monkeypatch):
+    from application.dashboard_service import DashboardService
+    events=[]
+    service = SimpleNamespace(
+        lab_operational_decision_cache={}, mt5_demo_robot_service=SimpleNamespace(enabled=True),
+        _mt5_demo_execution_enabled=lambda: True, _enable_mt5_demo_provider=lambda: None,
+        demo_robot_execution_service=SimpleNamespace(provider=SimpleNamespace()),
+        _evaluate_model23_risk_gate=lambda *a: events.append('risk') or ('EXIT' if early_risk_exit else None),
+        _mt5_model29_routing_enabled=lambda: False,
+        _evaluate_model29_risk_gate=lambda *a: None,
+        _evaluate_model24_risk_gate=lambda *a: None,
+        _evaluate_model25_risk_gate=lambda *a: None,
+        load_mt5_forex_signals=lambda **kw: None,
+        run_demo_robot_for_all=lambda **kw: events.append('no_signal') or 'NO_SIGNAL')
+    from application import model30_learning
+    monkeypatch.setattr(model30_learning, 'enabled', lambda: False)
+    monkeypatch.setattr(g, 'periodic_check', lambda provider: events.append('periodic'))
+    result = DashboardService.run_online_demo_robot_cycle(service)
+    assert result == ('EXIT' if early_risk_exit else 'NO_SIGNAL')
+    assert events[-1] == 'periodic' and events[0] == 'risk'
+
+
+def test_telemetry_exception_does_not_replace_risk_exit(monkeypatch):
+    from application.dashboard_service import DashboardService
+    from application import model30_learning
+    service=SimpleNamespace(lab_operational_decision_cache={},
+        mt5_demo_robot_service=SimpleNamespace(enabled=True),
+        _mt5_demo_execution_enabled=lambda: True, _enable_mt5_demo_provider=lambda: None,
+        demo_robot_execution_service=SimpleNamespace(provider=SimpleNamespace()),
+        _evaluate_model23_risk_gate=lambda *a: 'EXIT', _mt5_model29_routing_enabled=lambda: False)
+    monkeypatch.setattr(model30_learning, 'enabled', lambda: False)
+    monkeypatch.setattr(g, 'periodic_check', Mock(side_effect=RuntimeError('telemetry')))
+    assert DashboardService.run_online_demo_robot_cycle(service) == 'EXIT'
+    assert service.gold_volatility_periodic_error == 'telemetry'

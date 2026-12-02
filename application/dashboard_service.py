@@ -8281,33 +8281,46 @@ class DashboardService:
         timeframe: str = "H1",
     ) -> DashboardDemoRobotViewModel:
         """Atualiza MT5 e avalia o robo armado em um ciclo online."""
-        from application.model30_learning import enabled as m30_enabled
-        self.lab_operational_decision_cache.clear()
-        if self.mt5_demo_robot_service.enabled and self._mt5_demo_execution_enabled():
-            self._enable_mt5_demo_provider()
-            cancel_reinforcements = getattr(self.demo_robot_execution_service.provider,
-                                             "cancel_downtrend_reinforcement_pending", None)
-            if callable(cancel_reinforcements):
-                try:
-                    cancel_reinforcements()
-                except Exception as exc:
-                    object.__setattr__(self, "reinforcement_pending_error", str(exc)[:200])
-            basket_block = self._evaluate_model23_risk_gate(pair, timeframe)
-            if basket_block is not None and not self._mt5_model29_routing_enabled() and not m30_enabled():
-                return basket_block
-            basket29_block = self._evaluate_model29_risk_gate(pair, timeframe)
-            if basket29_block is not None and not self._mt5_model23_routing_enabled() and not self._mt5_direct_routing_enabled():
-                return basket29_block
-            basket24_block = self._evaluate_model24_risk_gate(pair, timeframe)
-            if basket24_block is not None:
-                return basket24_block
-            basket25_block = self._evaluate_model25_risk_gate(pair, timeframe)
-            if basket25_block is not None:
-                return basket25_block
-            self.load_mt5_forex_signals(timeframe=timeframe)
-        if str(pair or "TODOS").upper() in {"TODOS", "ALL"}:
-            return self.run_demo_robot_for_all(timeframe=timeframe)
-        return self.evaluate_armed_demo_robot_once(pair=pair, timeframe=timeframe)
+        observe_gold = False
+        try:
+            from application.model30_learning import enabled as m30_enabled
+            self.lab_operational_decision_cache.clear()
+            if self.mt5_demo_robot_service.enabled and self._mt5_demo_execution_enabled():
+                self._enable_mt5_demo_provider()
+                observe_gold = True
+                cancel_reinforcements = getattr(self.demo_robot_execution_service.provider,
+                                                 "cancel_downtrend_reinforcement_pending", None)
+                if callable(cancel_reinforcements):
+                    try:
+                        cancel_reinforcements()
+                    except Exception as exc:
+                        object.__setattr__(self, "reinforcement_pending_error", str(exc)[:200])
+                basket_block = self._evaluate_model23_risk_gate(pair, timeframe)
+                if basket_block is not None and not self._mt5_model29_routing_enabled() and not m30_enabled():
+                    return basket_block
+                basket29_block = self._evaluate_model29_risk_gate(pair, timeframe)
+                if basket29_block is not None and not self._mt5_model23_routing_enabled() and not self._mt5_direct_routing_enabled():
+                    return basket29_block
+                basket24_block = self._evaluate_model24_risk_gate(pair, timeframe)
+                if basket24_block is not None:
+                    return basket24_block
+                basket25_block = self._evaluate_model25_risk_gate(pair, timeframe)
+                if basket25_block is not None:
+                    return basket25_block
+                self.load_mt5_forex_signals(timeframe=timeframe)
+            if str(pair or "TODOS").upper() in {"TODOS", "ALL"}:
+                return self.run_demo_robot_for_all(timeframe=timeframe)
+            return self.evaluate_armed_demo_robot_once(pair=pair, timeframe=timeframe)
+        finally:
+            # Observe closed M5 even when no entry candidate survives the cycle.
+            # Run after risk/exit handling, and never let telemetry stop that work.
+            from application.demo_gold_volatility import periodic_check
+            try:
+                if observe_gold:
+                    periodic_check(self.demo_robot_execution_service.provider)
+            except Exception as exc:
+                object.__setattr__(self, "gold_volatility_periodic_error", str(exc)[:300])
+
 
     def _evaluate_model23_risk_gate(
         self,

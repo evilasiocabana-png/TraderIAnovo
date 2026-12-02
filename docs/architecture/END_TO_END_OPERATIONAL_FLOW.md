@@ -722,3 +722,11 @@ posicoes e demais verificacoes locais ainda podem impedir um envio; paralelismo
 nao promete execucao identica pelas corretoras. Nao sao recalculados sinais de
 entrada na Real. Validacao: 253 testes e dois subtestes em checkout isolado,
 incluindo idempotencia, expiracao, saidas, sizing, um tick e despacho paralelo.
+
+## 2026-12-02 - Observacao periodica do filtro M5 Demo
+
+Ciclo online Demo -> gestao/avaliacao existente -> finally periodic_check do ouro.
+Admissao de entrada -> mesmo guard atualizado -> publicacao paralela Demo/Real.
+Novo M5 fechado atualiza ATR/pausa mesmo sem candidato; supervisor le apenas o
+recibo compacto, exigindo heartbeat e candle atual. Nao introduz outro emissor
+ou muda a gestao de saida. Contrato: DEMO_GOLD_VOLATILITY_FILTER.md.

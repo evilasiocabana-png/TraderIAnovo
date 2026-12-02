@@ -138,6 +138,7 @@ class GoldVolatilityGuard:
         self.error = None
         self.offset = None
         self.checked = 0.0
+        self.periodic_checked = 0.0
         self.next_check = 0.0
         self.next_market = 0.0
 
@@ -256,10 +257,52 @@ class GoldVolatilityGuard:
         return dict(version=VERSION, enabled=self.config['enabled'],
                     state='DATA_UNAVAILABLE' if self.error else 'DISABLED' if not self.config['enabled']
                     else 'PAUSED' if self.model and self.model.active else 'READY',
-                    error=self.error, atr=self.model.atr if self.model else None,
+                    error=self.error, checked_at=self.checked,
+                    periodic_checked_at=self.periodic_checked,
+                    last_closed_m5_utc=(self.model.bars[-1]['time'] - self.offset
+                        if self.model and self.model.bars and self.offset is not None else None),
+                    atr=self.model.atr if self.model else None,
                     frozen_atr=self.model.anchor if self.model else None,
                     sma_touched=self.model.touched if self.model else False,
                     last_closed_m5=self.model.bars[-1]['time'] if self.model and self.model.bars else None)
+
+
+
+def periodic_check(provider, *, now=None):
+    """Read-only heartbeat from the existing Demo cycle, even without a signal.
+
+    Same guard/lock/cache as admission: no second state writer or connection.
+    Recompute only newly closed M5 bars; never publish or submit an order.
+    """
+    if getattr(getattr(provider, 'execution_account', None), 'mode', None) != 'DEMO':
+        return None
+    now = time.time() if now is None else now
+    with _LOCK:
+        guard = getattr(provider, '_gold_volatility_guard', None)
+        if guard is None:
+            guard = GoldVolatilityGuard()
+            provider._gold_volatility_guard = guard
+        guard.refresh(provider, now=now)
+        guard.periodic_checked = now
+        try:
+            # Default-off remains a no-op without market/state/journal writes.
+            receipt = guard.state_path.with_name('gold_volatility_status.json')
+            if not guard.config.get('enabled') and not guard.error and not receipt.exists():
+                return guard.status()
+            signature = (guard.checked, guard.error, guard.config.get('updated_at'))
+            if (now - getattr(guard, '_periodic_reported_at', 0) >= 30
+                    or signature != getattr(guard, '_periodic_signature', None)):
+                write_json(receipt, dict(guard.status(), pid=__import__('os').getpid(),
+                           config_updated_at=guard.config.get('updated_at'),
+                           updated_at=datetime.fromtimestamp(now, timezone.utc).isoformat(),
+                           evaluation_source='DEMO_CYCLE'))
+                guard._periodic_reported_at = now
+                guard._periodic_signature = signature
+        except (OSError, ValueError, TypeError) as exc:
+            # Admission must not reuse a successful state after failed evidence.
+            guard.error = 'Registro periodico indisponivel: ' + str(exc)
+            guard.next_market = 0
+        return guard.status()
 
 
 def entry_rejection(provider, order):

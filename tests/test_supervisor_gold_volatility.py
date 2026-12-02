@@ -10,7 +10,8 @@ from tests.test_system_supervisor import healthy, NOW
 def evidence(state='READY'):
     cfg = dict(enabled=True, version=VERSION, mode='DEMO', login='1', server='Demo', updated_at=NOW.isoformat())
     receipt = dict(version=VERSION, enabled=True, state=state, pid=12, updated_at=NOW.isoformat(),
-                   config_updated_at=NOW.isoformat(), atr=5, frozen_atr=3, sma_touched=False)
+                   config_updated_at=NOW.isoformat(), periodic_checked_at=NOW.timestamp(),
+                   checked_at=NOW.timestamp(), last_closed_m5_utc=NOW.timestamp()-300, atr=5, frozen_atr=3, sma_touched=False)
     return cfg, receipt
 
 
@@ -122,3 +123,19 @@ def test_pause_transition_is_in_supervisor_message_without_repair(tmp_path, monk
     runner.run_once(repair=False)
     assert event.call_count == 2
     assert 'Pausa por volatilidade' in event.call_args.args[2]
+
+
+@pytest.mark.parametrize('mutation', ['missing_periodic', 'stale_periodic', 'future_periodic',
+                                     'old_candle', 'open_candle', 'invalid_candle', 'stale_checked'])
+def test_periodic_and_closed_candle_required_even_with_fresh_entry_receipt(mutation):
+    cfg, receipt = evidence()
+    if mutation == 'missing_periodic': receipt.pop('periodic_checked_at')
+    if mutation == 'stale_periodic': receipt['periodic_checked_at'] -= 181
+    if mutation == 'future_periodic': receipt['periodic_checked_at'] += 1
+    if mutation == 'old_candle': receipt['last_closed_m5_utc'] -= 300
+    if mutation == 'open_candle': receipt['last_closed_m5_utc'] += 300
+    if mutation == 'invalid_candle': receipt['last_closed_m5_utc'] = float('nan')
+    if mutation == 'stale_checked': receipt['checked_at'] -= 600
+    result = evaluate(cfg, receipt, panel_pid=12, now=NOW)
+    assert result['status'] == 'PENDING'
+    assert 'candidato de ouro' not in result['explanation']
