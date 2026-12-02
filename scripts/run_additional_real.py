@@ -93,6 +93,16 @@ def cycle(service, mt5) -> dict:
         # Restore each open Real ticket's source exit rules (RSI/SMA, etc.).
         # Read only Real execution records; never regenerate entry signals here.
         service.manage_mt5_open_execution_positions()
+        # Independent entry-only veto: exits have already run. Disabled by
+        # default; no candle reads when disabled. Never alters existing orders.
+        from application.real_gold_volatility import GoldVolatilityGuard
+        provider = service.demo_robot_execution_service.provider
+        guard = getattr(provider, '_gold_volatility_guard', None)
+        if guard is None:
+            guard = GoldVolatilityGuard()
+            provider._gold_volatility_guard = guard
+        guard.refresh(provider)
+        base['gold_volatility_filter'] = guard.status()
         from application.demo_real_follower import DemoRealFollower
         follower = getattr(service, '_demo_real_follower', None)
         if follower is None:

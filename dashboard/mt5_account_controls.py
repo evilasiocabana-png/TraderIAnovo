@@ -196,3 +196,5 @@ def render_mt5_account_controls() -> None:
     st.caption(f"Real: {view['status']} | {view['message']}")
     st.caption(permissions_label(view["permissions"]))
     st.caption(f"Ultima leitura Real: {view['updated']}")
+    from dashboard.real_gold_volatility_controls import render_gold_volatility_controls
+    render_gold_volatility_controls(read_json(STATUS), view['recent'])

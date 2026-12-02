@@ -1228,6 +1228,14 @@ mt5.shutdown()
                 )
                 self._write_log(order, result)
                 return result
+            if self.execution_account.mode == 'REAL' and os.getenv('TRADERIA_REAL_FOLLOW_DEMO') == '1':
+                from application.real_gold_volatility import entry_rejection
+                context = getattr(self, '_demo_follow_context', None) or {}
+                error = entry_rejection(self, order.symbol, (context.get('record') or {}).get('timestamp'))
+                if error:
+                    result = ExecutionResult(False, 'REJECTED', error)
+                    self._write_log(order, result)
+                    return result
             pending_replacement = self._replace_pending_stop_order_locked(order)
             if pending_replacement is not None:
                 self._write_log(order, pending_replacement)
@@ -3716,6 +3724,15 @@ mt5.shutdown()
         )
         if entry and not weekly_entry_allowed(str(request.get("symbol", ""))):
             return _ExecutionSendException(RuntimeError("Agenda semanal fechada para este ativo; somente BTCUSD liberado."))
+        if entry and self.execution_account.mode == 'REAL' and os.getenv('TRADERIA_REAL_FOLLOW_DEMO') == '1':
+            from application.real_gold_volatility import entry_rejection
+            context = getattr(self, '_demo_follow_context', None) or {}
+            error = entry_rejection(self, str(request.get('symbol', '')),
+                                    (context.get('record') or {}).get('timestamp'))
+            if error:
+                # Known local veto before order_send, not an uncertain broker
+                # response: do not strand the follower in CLAIMED.
+                return SimpleNamespace(retcode=10013, comment=error, order=0, deal=0)
         source_order = getattr(self, '_parallel_source_order', None)
         if entry and source_order is not None and self.execution_account.mode == 'DEMO':
             from application.parallel_account_dispatch import publish
