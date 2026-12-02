@@ -1058,3 +1058,8 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Mensagem de eventos inclui a explicacao do filtro e registra mudanca de estado mesmo quando a cor geral do supervisor nao muda. Alertas de falha usam o canal local existente, sem destinatarios externos.
 - Validacao isolada: 79 testes passaram. Checagem agendada de 16:55 BRT ja publicou o item PENDING: solicitado ligado, ainda sem avaliacao Demo registrada. Isso confirma integracao no supervisor, NAO ativacao do filtro no executor. Nenhuma ordem ou reinicio para teste.
 - Alteracoes anteriores nao relacionadas em supervisor/memoria foram preservadas no workspace e excluidas do commit por selecao dos trechos desta missao.
+### 2026-12-02 17:00 BRT - Ativacao natural confirmada apos acao manual
+- Usuario informou ter digitado ATIVAR na confirmacao. Guard recuperou painel Demo as 16:58; novo processo PID 31412. Ciclo Demo posterior confirmado as 17:00, mantendo as protecoes de posicoes existentes.
+- Recibo real da Demo de 16:59:52 confirma DEMO_GOLD_CLOSED_M5_V2, enabled=true, READY, error=null e PID do painel atual. Toque SMA20 registrado; ATR14 3,1954 contra limite 6,3558 (referencia pre-pico 4,2372). Liberado para avaliar sinal NOVO, sem gerar ou reaproveitar ordem pela liberacao.
+- Executor Real permaneceu PID 18240, politica paralela V2 sem veto adicional, TP um tick e RECORDED_SOURCE_EXITS_V1. Nao foi reiniciado nesta ativacao. Configuracao exclusiva antiga da Real permanece desligada.
+- Confirmacao de configuracao/avaliacao em funcionamento, nao promessa de preenchimento ou de resultado financeiro. Nenhuma ordem foi provocada para teste.
