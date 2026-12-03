@@ -3565,3 +3565,11 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Validacao direcionada: 79 testes passaram, incluindo tick vencido, telemetria sem releitura, retorno de tick atual, recibo antigo/ausente e relogio inconsistente. Recarga do painel Demo autorizada para carregar a telemetria; registro de ativacao sera acrescentado apos evidencia do novo processo.
 
 - Ativacao confirmada no painel Demo recarregado: novo processo publicou quote no ciclo natural, tick com 644 segundos de idade na leitura das 19h09. Recibo bloqueou por falta de cotacao recente e nao por ATR; estado persistido do filtro/ancora mantido em disco, sem sobrescrita durante falta de dados. Executor Real permaneceu no mesmo processo. Sessao interna do painel retomada pelo mecanismo existente sem acionar inicializacao da Real.
+
+
+### 2026-12-02 21h20 BRT - Relogio Windows corrigido e filtro ouro recuperado
+- Causa comprovada do tick negativo: relogio Windows ~35,24 s atrasado, sem sincronizacao desde 20/11; consultas diretas a time.windows.com e time.cloudflare.com concordaram. MT5 conectado, ticks de ouro/euro atuais com mesmo deslocamento. Nao era pausa por ATR.
+- Usuario autorizou reparo e confirmou elevacao do Windows. Resync simples falhou por ausencia de dados; backup da configuracao e alternativa NTP aplicados ao servico W32Time, mas sincronizacao automatica nao confirmada. Nao foram alteradas regras de firewall ou seguranca.
+- Ajuste pontual elevado validou tres amostras de cada fonte, concordancia <=0,5 s e limite de correcao <=120 s antes de Set-Date. Aplicado +35,243735 s; validacao posterior: -0,001414 s na Microsoft e +0,007297 s na Cloudflare. Evidencias e scripts pontuais em .traderia/runtime (fora do Git).
+- Sem reiniciar painel Demo, executor Real ou MT5, ciclo natural as 21h19m38 registrou READY/error=null, tick com 0,804 s, releitura valida de 36 barras e avanco de 9 candles, recovery CONFIRMED/NEXT_VALID_READ. ATR pre-pico 4,237193 preservado. Executor Real no mesmo processo, TP 1 tick e gestao original mantidos; nenhuma ordem de teste.
+- Pendencia explicita: ajuste pontual nao comprova saude da sincronizacao automatica W32Time. Serviço ainda sem fonte NTP confirmada; necessario acompanhar/diagnosticar recepcao NTP do servico para prevenir deriva futura. Nao ampliar tolerancia do filtro para mascarar desvio de relogio.
