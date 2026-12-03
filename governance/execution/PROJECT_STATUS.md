@@ -1116,3 +1116,9 @@ Validacao em diretorios temporarios sem runtime: 19 testes da integracao/ciclo e
 - Backup local restrito criado antes da recarga da Demo. Ativacao sera confirmada por recibo do novo processo e supervisor. W32Time continua pendente de sincronizacao automatica; esta alteracao elimina sua dependencia na validacao de mercado deste filtro, nao modifica agenda e outras rotinas do sistema.
 
 - Ativacao confirmada as 21h32 BRT: novo painel Demo PID 17208 publicou MT5_SEQUENCE_MONOTONIC_V1, READY/error=null, candle anterior nativo correspondente e avanco de ticks confirmado. ATR 4,107607 e ancora 4,237193 preservados. Supervisor agendado as 21h32m26 confirmou OK e informa explicitamente referencia MT5/duracao monotonica, sem dependencia do relogio civil. Executor Real permaneceu PID 18240, TP um tick e RECORDED_SOURCE_EXITS_V1. Sinal ja descartado continuou rejeitado; nenhuma ordem de teste nem replay. Confirma ativacao e ciclo, nao latencia completa ate nova ordem.
+
+
+### 2026-12-02 - Encerramento do escopo de sincronizacao Windows por decisao do usuario
+- Usuario determinou nao continuar ajustes ou investigacao da sincronizacao automatica do Windows. Esta frente esta encerrada por decisao de escopo, nao marcada como tecnicamente corrigida; nao retomar reparos desse servico sem nova solicitacao explicita.
+- Mantido filtro de ouro ativo com referencia MT5 e contador monotonico, com ativacao e supervisor OK ja confirmados. Mantidos envio paralelo Demo/Real, TP 1 tick e gestao de saida. Nenhuma nova alteracao de processo, conta ou ordem nesta etapa.
+- Codigo e validacao do filtro ja publicados. Este registro formaliza a orientacao mais recente e substitui a recomendacao anterior de continuar o reparo W32Time.
