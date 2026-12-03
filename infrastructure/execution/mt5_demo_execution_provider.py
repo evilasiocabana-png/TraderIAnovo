@@ -436,6 +436,13 @@ class MT5DemoExecutionProvider:
             return []
         return list(rates)
 
+    def get_gold_filter_boundaries(self) -> list[object]:
+        """Prior closed and current forming M5, from the existing Demo connection."""
+        rates = self.mt5.copy_rates_from_pos("XAUUSD", self.mt5.TIMEFRAME_M5, 0, 2)
+        if rates is None or len(rates) != 2:
+            raise RuntimeError("Limites da janela M5 do MT5 indisponiveis")
+        return list(rates)
+
     def get_gold_filter_candles(self, limit: int, *, fresh: bool = False) -> list[object]:
         """Bounded read for the filter; never promote a cached forming candle."""
         if self._external_reads_enabled():

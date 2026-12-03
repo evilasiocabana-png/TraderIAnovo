@@ -19,6 +19,7 @@ STATUS = ROOT / 'gold_volatility_status.json'
 _LOCK = RLock()
 REPAIR_MAX_BARS = 200
 REPAIR_RETRY_SECONDS = 300
+CLOCK_SOURCE = 'MT5_SEQUENCE_MONOTONIC_V1'
 
 
 class CandleDataError(ValueError):
@@ -151,6 +152,13 @@ class GoldVolatilityGuard:
         self.checkpoints = []
         self.recovery = {}
         self.quote = {}
+        self.tick_seen = None
+        self.tick_progress_mono = None
+        self.checked_mono = 0.0
+        self.periodic_mono = 0.0
+        self.expected_closed = None
+        self.current_m5 = None
+        self.evaluated_bucket = None
 
     def _restore(self):
         if not self.state_path.exists():
@@ -170,7 +178,7 @@ class GoldVolatilityGuard:
             raise ValueError('ATR persistido invalido')
         if model.active and (not model.anchor or not math.isfinite(model.anchor) or model.anchor <= 0):
             raise ValueError('ATR pre-pico persistido invalido')
-        self.offset = data['offset']
+        self.offset = 0  # Signals and candles use the same raw MT5 clock; no PC offset.
         self.checkpoints = data.get('checkpoints', [])[-3:]
         recovery_path = self.state_path.with_name('gold_volatility_recovery.json')
         if recovery_path.exists():
@@ -179,11 +187,12 @@ class GoldVolatilityGuard:
                 self.recovery = recovery
         return model
 
-    def refresh(self, provider, *, now=None, force=False):
+    def refresh(self, provider, *, now=None, force=False, monotonic_now=None):
+        # Wall time is diagnostic only. Trading freshness uses MT5 sequencing and
+        # a process-independent elapsed-time counter unaffected by Set-Date/NTP.
         now = time.time() if now is None else now
-        if not force and now < self.next_check:
-            return
-        self.next_check = now + 1
+        mono = time.monotonic() if monotonic_now is None else monotonic_now
+        self.next_check = mono + 1
         try:
             cfg = read_config(self.config_path)
             changed = cfg != self.config
@@ -192,53 +201,70 @@ class GoldVolatilityGuard:
                 self.error = None
                 self.next_market = 0
                 return
-            if not force and not changed and now < self.next_market and not self.error:
-                self.next_check = min(self.next_check, self.next_market)
-                return
-            self.quote = {}
             account = provider.mt5.account_info()
             if (getattr(provider.execution_account, 'mode', None) != 'DEMO'
                     or str(getattr(account, 'login', '')) != self.config['login']
                     or getattr(account, 'server', None) != self.config['server']
                     or getattr(account, 'trade_mode', None) != 0):
                 raise ValueError('Conta Demo do filtro nao confirmada')
-            tick = provider.mt5.symbol_info_tick('XAUUSD')
-            stamp = float(getattr(tick, 'time', 0))
-            offset = round((stamp - now) / 3600) * 3600
-            self.quote = dict(checked_at=now, broker_tick_time=stamp,
-                              inferred_offset_seconds=offset,
-                              age_seconds=now + offset - stamp, max_age_seconds=30,
-                              source='DEMO_CYCLE_MT5_TICK')
-            if abs(offset) > 14 * 3600 or not 0 <= now + offset - stamp <= 30:
-                raise ValueError('Relogio/tick XAUUSD sem confirmacao recente')
-            broker_now = now + offset
-            if self.offset is not None and self.offset != offset:
-                raise ValueError('Relogio do broker mudou; verificar continuidade M5')
             if self.model is None:
                 self.model = self._restore()
-            if self.offset is not None and self.offset != offset:
-                raise ValueError('Relogio persistido diverge do broker')
+                self.offset = 0
+            tick = provider.mt5.symbol_info_tick('XAUUSD')
+            stamp = float(getattr(tick, 'time', 0))
+            millis = getattr(tick, 'time_msc', 0)
+            sequence = float(millis) / 1000 if isinstance(millis, (int, float)) and millis > 0 else stamp
+            if not math.isfinite(stamp) or stamp <= 0 or not math.isfinite(sequence) or abs(sequence-stamp) >= 1:
+                raise ValueError('Tick MT5 invalido')
+            first = self.tick_seen is None
+            regression = not first and sequence < self.tick_seen
+            advanced = not first and sequence > self.tick_seen
+            if first:
+                self.tick_seen = sequence
+            elif advanced:
+                self.tick_seen = sequence
+                self.tick_progress_mono = mono
+            age = None if self.tick_progress_mono is None else mono - self.tick_progress_mono
+            self.quote = dict(checked_at=now, checked_monotonic_at=mono,
+                              broker_tick_time=stamp, broker_tick_sequence=sequence,
+                              progress_monotonic_at=self.tick_progress_mono,
+                              age_seconds=age, max_age_seconds=30, source=CLOCK_SOURCE)
+            if regression:
+                raise ValueError('Tick MT5 regrediu; aguarda sequencia valida')
+            if first or age is None:
+                raise ValueError('Aguarda avanco do tick MT5 apos iniciar o filtro')
+            if not 0 <= age <= 30:
+                raise ValueError('Tick MT5 sem avanco recente')
+            bucket = int(stamp // 300) * 300
+            if not force and not changed and not self.error and self.evaluated_bucket == bucket:
+                return
+            self.current_m5 = bucket
+            self.expected_closed = bucket - 300
+            boundaries = getattr(provider, 'get_gold_filter_boundaries', None)
+            if callable(boundaries):
+                prior, current = [bar_dict(row) for row in boundaries()]
+                if current['time'] != bucket or prior['time'] >= current['time']:
+                    raise ValueError('Tick e janela M5 do MT5 nao correspondem')
+                # Session gaps contain no synthetic candles: use the actual prior bar.
+                self.expected_closed = prior['time']
             last = self.model.bars[-1]['time'] if self.model.bars else None
-            count = 5000 if last is None else max(30, int((broker_now - last) / 300) + 2)
+            count = 5000 if last is None else max(30, int((stamp - last) / 300) + 26)
             if count > 10000:
                 raise ValueError('Lacuna longa no filtro; reconciliacao de historico necessaria')
-            expected = int(broker_now // 300) * 300 - 300
-            # Include overlap and up to three checkpoint windows for local repair.
-            if last is not None:
-                count = max(30, int((broker_now - last) / 300) + 26)
             try:
-                closed = self._window(provider, count, broker_now)
+                closed = self._window(provider, count, stamp)
                 model, checkpoints = self._advance_window(closed)
-                self._save(model, checkpoints, offset, now)
+                self._save(model, checkpoints, 0, now)
                 if self.recovery.get('status') in ('ATTEMPTED', 'FAILED'):
                     self._record_recovery(status='CONFIRMED', confirmed_at=now, error=None,
                                           bars_read=len(closed), bars_recomputed=self._recomputed,
                                           confirmation='NEXT_VALID_READ')
             except CandleDataError as exc:
-                self._repair(provider, count, broker_now, offset, now, str(exc))
+                self._repair(provider, count, stamp, 0, now, str(exc), monotonic_now=mono)
             self.error = None
-            self.next_market = (expected + 600) - offset
-            self.next_check = min(self.next_check, self.next_market)
+            self.checked_mono = mono
+            self.evaluated_bucket = bucket
+            self.next_market = 0
         except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, RuntimeError) as exc:
             self.error = str(exc)
             self.next_market = 0
@@ -252,7 +278,7 @@ class GoldVolatilityGuard:
             if any(a['time'] >= b['time'] for a, b in zip(bars, bars[1:])):
                 raise ValueError('Janela M5 duplicada ou fora de ordem')
             closed = [b for b in bars if b['time'] + 300 <= broker_now]
-            expected = int(broker_now // 300) * 300 - 300
+            expected = self.expected_closed if self.expected_closed is not None else int(broker_now // 300) * 300 - 300
             if len(closed) < 20 or closed[-1]['time'] != expected:
                 raise ValueError('Janela M5 incompleta ou desatualizada')
             return closed
@@ -307,7 +333,7 @@ class GoldVolatilityGuard:
     def _save(self, model, checkpoints, offset, now):
         write_json(self.state_path, dict(version=VERSION, login=self.config['login'],
                    server=self.config['server'], model=asdict(model), checkpoints=checkpoints,
-                   offset=offset, updated_at=datetime.fromtimestamp(now, timezone.utc).isoformat()))
+                   offset=offset, clock_source=CLOCK_SOURCE, updated_at=datetime.fromtimestamp(now, timezone.utc).isoformat()))
         self.model, self.checkpoints, self.offset, self.checked = model, checkpoints, offset, now
 
     def _record_recovery(self, **fields):
@@ -316,12 +342,14 @@ class GoldVolatilityGuard:
         with self.state_path.with_name('gold_volatility_recovery.jsonl').open('a', encoding='utf-8') as log:
             log.write(json.dumps(self.recovery, ensure_ascii=True) + '\n')
 
-    def _repair(self, provider, count, broker_now, offset, now, reason):
-        previous = self.recovery.get('attempted_at', 0)
-        if self.recovery.get('status') in ('ATTEMPTED', 'FAILED') and now - previous < REPAIR_RETRY_SECONDS:
+    def _repair(self, provider, count, broker_now, offset, now, reason, *, monotonic_now=None):
+        mono = time.monotonic() if monotonic_now is None else monotonic_now
+        previous = self.recovery.get('attempted_monotonic_at')
+        if (self.recovery.get('status') in ('ATTEMPTED', 'FAILED') and previous is not None
+                and 0 <= mono - previous < REPAIR_RETRY_SECONDS):
             raise CandleDataError(reason + '; reparo local aguarda intervalo entre tentativas')
         started = time.perf_counter()
-        self._record_recovery(status='ATTEMPTED', attempted_at=now, confirmed_at=None,
+        self._record_recovery(status='ATTEMPTED', attempted_at=now, attempted_monotonic_at=mono, confirmed_at=None,
                               reason=reason, error=None, bars_read=0, bars_recomputed=0)
         try:
             if self.model is None or not self.model.bars or count > REPAIR_MAX_BARS:
@@ -362,13 +390,14 @@ class GoldVolatilityGuard:
         return None
 
     def status(self):
-        return dict(version=VERSION, enabled=self.config['enabled'],
+        return dict(version=VERSION, clock_source=CLOCK_SOURCE, enabled=self.config['enabled'],
+                    checked_monotonic_at=self.checked_mono, periodic_monotonic_at=self.periodic_mono,
+                    current_m5_open=self.current_m5, expected_closed_m5=self.expected_closed,
                     state='DATA_UNAVAILABLE' if self.error else 'DISABLED' if not self.config['enabled']
                     else 'PAUSED' if self.model and self.model.active else 'READY',
                     error=self.error, recovery=dict(self.recovery), quote=dict(self.quote), checked_at=self.checked,
                     periodic_checked_at=self.periodic_checked,
-                    last_closed_m5_utc=(self.model.bars[-1]['time'] - self.offset
-                        if self.model and self.model.bars and self.offset is not None else None),
+                    last_closed_m5_utc=None,  # Raw MT5 time is not mislabeled as UTC.
                     atr=self.model.atr if self.model else None,
                     frozen_atr=self.model.anchor if self.model else None,
                     sma_touched=self.model.touched if self.model else False,
@@ -376,7 +405,7 @@ class GoldVolatilityGuard:
 
 
 
-def periodic_check(provider, *, now=None):
+def periodic_check(provider, *, now=None, monotonic_now=None):
     """Read-only heartbeat from the existing Demo cycle, even without a signal.
 
     Same guard/lock/cache as admission: no second state writer or connection.
@@ -390,21 +419,23 @@ def periodic_check(provider, *, now=None):
         if guard is None:
             guard = GoldVolatilityGuard()
             provider._gold_volatility_guard = guard
-        guard.refresh(provider, now=now)
+        mono = time.monotonic() if monotonic_now is None else monotonic_now
+        guard.refresh(provider, now=now, monotonic_now=mono)
         guard.periodic_checked = now
+        guard.periodic_mono = mono
         try:
             # Default-off remains a no-op without market/state/journal writes.
             receipt = guard.state_path.with_name('gold_volatility_status.json')
             if not guard.config.get('enabled') and not guard.error and not receipt.exists():
                 return guard.status()
             signature = (guard.checked, guard.error, guard.config.get('updated_at'))
-            if (now - getattr(guard, '_periodic_reported_at', 0) >= 30
+            if (mono - getattr(guard, '_periodic_reported_at', 0) >= 30
                     or signature != getattr(guard, '_periodic_signature', None)):
                 write_json(receipt, dict(guard.status(), pid=__import__('os').getpid(),
                            config_updated_at=guard.config.get('updated_at'),
                            updated_at=datetime.fromtimestamp(now, timezone.utc).isoformat(),
                            evaluation_source='DEMO_CYCLE'))
-                guard._periodic_reported_at = now
+                guard._periodic_reported_at = mono
                 guard._periodic_signature = signature
         except (OSError, ValueError, TypeError) as exc:
             # Admission must not reuse a successful state after failed evidence.

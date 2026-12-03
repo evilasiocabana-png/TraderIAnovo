@@ -44,20 +44,26 @@ def fake_provider(rows, now):
                            get_recent_candles=Mock(return_value=rows))
 
 
-def test_quote_telemetry_reuses_cycle_read_and_does_not_bypass_stale_tick(tmp_path):
-    guard = enabled_guard(tmp_path)
-    now = BASE + 30 * 300
-    provider = fake_provider([bar(i) for i in range(30)], now - 420)
-    guard.refresh(provider, now=now)
-    assert guard.error == 'Relogio/tick XAUUSD sem confirmacao recente'
-    quote = guard.status()['quote']
-    assert quote['age_seconds'] == 420 and quote['max_age_seconds'] == 30
-    assert quote['checked_at'] == now
-    provider.mt5.symbol_info_tick.assert_called_once_with('XAUUSD')
-    provider.get_recent_candles.assert_not_called()
-    provider.mt5.symbol_info_tick.return_value.time = now + 2
-    guard.refresh(provider, now=now + 2)
-    assert guard.error is None and guard.status()['quote']['age_seconds'] == 0
+def prime_tick(guard, provider, now):
+    """Give scenarios a prior observed tick; startup behavior has separate tests."""
+    if guard.tick_seen is None:
+        tick = provider.mt5.symbol_info_tick.return_value
+        saved = tick.time
+        tick.time = saved - 1
+        guard.refresh(provider, now=now-1, monotonic_now=now-1, force=True)
+        tick.time = saved
+
+
+def refresh_market(guard, provider, *, now, force=False):
+    prime_tick(guard, provider, now)
+    guard.refresh(provider, now=now, monotonic_now=now, force=force)
+
+
+def periodic_market(provider, *, now):
+    guard = getattr(provider, '_gold_volatility_guard', None)
+    if guard is not None:
+        prime_tick(guard, provider, now)
+    return g.periodic_check(provider, now=now, monotonic_now=now)
 
 
 def test_exact_threshold_only_up_closed_candle_and_frozen_anchor():
@@ -107,11 +113,11 @@ def test_open_m5_is_ignored_then_triggers_at_close(tmp_path):
     rows = [bar(i) for i in range(30)] + [bar(30, 100, 140, 99, 135)]
     now = BASE + 30 * 300 + 150
     p = fake_provider(rows, now)
-    guard.refresh(p, now=now)
+    refresh_market(guard, p, now=now)
     assert guard.error is None and not guard.model.active
     now = BASE + 31 * 300
     p.mt5.symbol_info_tick.return_value.time = now
-    guard.refresh(p, now=now)
+    refresh_market(guard, p, now=now)
     assert guard.model.active and guard.model.anchor == 2
 
 
@@ -120,12 +126,12 @@ def test_persist_restart_and_incremental_cache(tmp_path):
     rows = [bar(i) for i in range(30)] + [bar(30, 100, 140, 99, 135)]
     now = BASE + 31 * 300
     p = fake_provider(rows, now)
-    guard.refresh(p, now=now)
+    refresh_market(guard, p, now=now)
     state = asdict(guard.model)
-    guard.refresh(p, now=now + 2)
+    refresh_market(guard, p, now=now + 2)
     assert p.get_recent_candles.call_count == 1
     restored = g.GoldVolatilityGuard(guard.config_path, guard.state_path)
-    restored.refresh(p, now=now + 2)
+    refresh_market(restored, p, now=now + 2)
     assert restored.error is None and asdict(restored.model) == state
 
 
@@ -141,6 +147,7 @@ def test_bad_evidence_blocks_gold_only(tmp_path, failure, monkeypatch):
     if failure == 'corrupt_state': guard.state_path.write_text('{bad')
     if failure == 'corrupt_config': guard.config_path.write_text('{bad')
     monkeypatch.setattr(g.time, 'time', lambda: now)
+    monkeypatch.setattr(g.time, 'monotonic', lambda: now)
     p = fake_provider(rows, now)
     assert guard.rejection(p, 'XAUUSD', datetime.now(timezone.utc).isoformat())
     assert guard.rejection(p, 'EURUSD', datetime.now(timezone.utc).isoformat()) is None
@@ -152,8 +159,9 @@ def test_release_never_reuses_prior_signal(tmp_path, monkeypatch):
     rows = [bar(i) for i in range(30)] + [bar(30, 100, 105, 99, 104), bar(31)]
     now = BASE + 32 * 300
     monkeypatch.setattr(g.time, 'time', lambda: now)
+    monkeypatch.setattr(g.time, 'monotonic', lambda: now)
     p = fake_provider(rows, now)
-    guard.refresh(p, now=now)
+    refresh_market(guard, p, now=now)
     assert not guard.model.active and guard.model.released_at == now
     assert guard.rejection(p, 'XAUUSD', datetime.fromtimestamp(now, timezone.utc).isoformat())
     assert guard.rejection(p, 'XAUUSD', datetime.fromtimestamp(now + 1, timezone.utc).isoformat()) is None
@@ -189,11 +197,11 @@ def test_closed_boundary_invalidates_cache_immediately(tmp_path):
     rows = [bar(i) for i in range(30)]
     now = BASE + 31 * 300 - 1.1
     p = fake_provider(rows, now)
-    guard.refresh(p, now=now)
-    guard.refresh(p, now=now + 1)  # cached refresh just before boundary
+    refresh_market(guard, p, now=now)
+    refresh_market(guard, p, now=now + 1)  # cached refresh just before boundary
     p.get_recent_candles.return_value = rows + [bar(30, 100, 140, 99, 135)]
     p.mt5.symbol_info_tick.return_value.time = now + 1.1
-    guard.refresh(p, now=now + 1.1)
+    refresh_market(guard, p, now=now + 1.1)
     assert guard.model.active and p.get_recent_candles.call_count == 2
 
 
@@ -202,10 +210,10 @@ def test_clock_offset_and_stale_tick_fail_closed(tmp_path):
     rows = [bar(i) for i in range(30)]
     broker_now = BASE + 30 * 300
     p = fake_provider(rows, broker_now)
-    guard.refresh(p, now=broker_now - 7200)
-    assert guard.error is None and guard.offset == 7200
+    refresh_market(guard, p, now=broker_now - 7200)
+    assert guard.error is None and guard.offset == 0
     p.mt5.symbol_info_tick.return_value.time = broker_now - 60
-    guard.refresh(p, now=broker_now - 7200, force=True)
+    refresh_market(guard, p, now=broker_now - 7200, force=True)
     assert guard.error
 
 
@@ -226,6 +234,7 @@ def test_demo_discards_signals_across_release_disable_and_restart(tmp_path, monk
     p = fake_provider(rows, now)
     p._gold_volatility_guard = guard
     monkeypatch.setattr(g.time, 'time', lambda: now)
+    monkeypatch.setattr(g.time, 'monotonic', lambda: now)
     order = gold_order(source, side)
     assert g.entry_rejection(p, order)
     # Disabling/restarting must not make a discarded signal eligible again.
@@ -249,7 +258,7 @@ def test_guard_rejects_wrong_demo_account(tmp_path):
     now = BASE + 30*300
     p = fake_provider([bar(i) for i in range(30)], now)
     p.mt5.account_info = lambda: SimpleNamespace(login=99, server='wrong', trade_mode=0)
-    guard.refresh(p, now=now)
+    refresh_market(guard, p, now=now)
     assert 'Conta Demo' in guard.error
     p.get_recent_candles.assert_not_called()
 
@@ -318,32 +327,34 @@ def test_periodic_without_candidates_updates_once_per_m5_and_never_sends(tmp_pat
     p._gold_volatility_guard = guard
     p.submit_order = Mock(side_effect=AssertionError('No order'))
     p.mt5.order_send = Mock(side_effect=AssertionError('No order'))
-    assert g.periodic_check(p, now=now)['state'] == 'READY'
+    assert periodic_market(p, now=now)['state'] == 'READY'
     for offset in (10, 30, 90, 299):
-        assert g.periodic_check(p, now=now+offset)['state'] == 'READY'
+        p.mt5.symbol_info_tick.return_value.time = now+offset
+        assert periodic_market(p, now=now+offset)['state'] == 'READY'
     assert p.get_recent_candles.call_count == 1
     receipt_path = guard.state_path.with_name('gold_volatility_status.json')
     receipt = json.loads(receipt_path.read_text())
     assert receipt['periodic_checked_at'] == now+299
     assert receipt['checked_at'] == now
-    assert receipt['last_closed_m5_utc'] == now-300
+    assert receipt['last_closed_m5'] == now-300
     assert not guard.state_path.with_name('gold_volatility_rejected.sqlite3').exists()
     rows.append(bar(30, 100, 105, 99, 104))
     p.mt5.symbol_info_tick.return_value.time = now+300
-    assert g.periodic_check(p, now=now+300)['state'] == 'PAUSED'
+    assert periodic_market(p, now=now+300)['state'] == 'PAUSED'
     assert p.get_recent_candles.call_count == 2
     # Catch up through all closed bars without candidates; release does not send.
     rows.extend([bar(31), bar(32)])
     p.mt5.symbol_info_tick.return_value.time = now+900
-    assert g.periodic_check(p, now=now+900)['state'] == 'READY'
+    assert periodic_market(p, now=now+900)['state'] == 'READY'
     assert guard.model.released_at == now+600
     p.submit_order.assert_not_called()
     p.mt5.order_send.assert_not_called()
     monkeypatch.setattr(g.time, 'time', lambda: now+900)
+    monkeypatch.setattr(g.time, 'monotonic', lambda: now+900)
     assert guard.rejection(p, 'XAUUSD', datetime.fromtimestamp(now+600, timezone.utc).isoformat())
     # Restart preserves the latest closed bar and release, no replay/reset.
     p._gold_volatility_guard = g.GoldVolatilityGuard(guard.config_path, guard.state_path)
-    assert g.periodic_check(p, now=now+901)['state'] == 'READY'
+    assert periodic_market(p, now=now+901)['state'] == 'READY'
     assert p._gold_volatility_guard.model.released_at == now+600
 
 
@@ -353,20 +364,20 @@ def test_periodic_ignores_open_bar_then_retries_unavailable_closed_bar(tmp_path)
     rows = [bar(i) for i in range(30)] + [bar(30, 100, 140, 99, 135)]
     p = fake_provider(rows, now)
     p._gold_volatility_guard = guard
-    assert g.periodic_check(p, now=now)['state'] == 'READY'
+    assert periodic_market(p, now=now)['state'] == 'READY'
     p.mt5.symbol_info_tick.return_value.time = now+150
     p.get_recent_candles.return_value = rows[:-1]
-    assert g.periodic_check(p, now=now+150)['state'] == 'DATA_UNAVAILABLE'
+    assert periodic_market(p, now=now+150)['state'] == 'DATA_UNAVAILABLE'
     p.get_recent_candles.return_value = rows
     p.mt5.symbol_info_tick.return_value.time = now+160
-    assert g.periodic_check(p, now=now+160)['state'] == 'PAUSED'
+    assert periodic_market(p, now=now+160)['state'] == 'PAUSED'
 
 
 @pytest.mark.parametrize('mode', ['DEMO', 'REAL'])
 def test_periodic_disabled_or_real_does_not_read_market_or_write(tmp_path, mode):
     p = fake_provider([], BASE)
     p.execution_account.mode = mode
-    g.periodic_check(p, now=BASE)
+    periodic_market(p, now=BASE)
     p.mt5.symbol_info_tick.assert_not_called()
     p.get_recent_candles.assert_not_called()
     assert list(tmp_path.iterdir()) == []
@@ -382,7 +393,7 @@ def test_periodic_persistence_failure_cannot_claim_ready(tmp_path, monkeypatch):
         if path.name == 'gold_volatility_status.json': raise OSError('disk')
         original(path, payload)
     monkeypatch.setattr(g, 'write_json', fail_receipt)
-    assert g.periodic_check(p, now=now)['state'] == 'DATA_UNAVAILABLE'
+    assert periodic_market(p, now=now)['state'] == 'DATA_UNAVAILABLE'
     assert guard.next_market == 0
 
 

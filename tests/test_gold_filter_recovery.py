@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import json
 import pytest
 from application import demo_gold_volatility as g
-from tests.test_demo_gold_volatility import isolated_config, enabled_guard, fake_provider, bar, BASE
+from tests.test_demo_gold_volatility import isolated_config, enabled_guard, fake_provider, bar, BASE, refresh_market, periodic_market
 
 
 def fixture_guard(tmp_path):
@@ -14,7 +14,7 @@ def fixture_guard(tmp_path):
     now=BASE+30*300
     p=fake_provider(rows,now)
     p._gold_volatility_guard=guard
-    guard.refresh(p,now=now)
+    refresh_market(guard, p,now=now)
     return guard,p,rows,now
 
 
@@ -30,7 +30,7 @@ def test_legacy_close_repaired_immediately_without_resetting_anchor_or_journal(t
     rows[-1]=bar(29,100,101,99,100.4)
     rows.append(bar(30));p.mt5.symbol_info_tick.return_value.time=now+300
     reader=Mock(return_value=rows);p.get_gold_filter_candles=reader
-    result=g.periodic_check(p,now=now+300)
+    result=periodic_market(p,now=now+300)
     assert result['error'] is None and result['recovery']['status']=='CONFIRMED'
     assert result['recovery']['attempted_at']==now+300
     assert result['recovery']['changed_bars']==1
@@ -38,7 +38,7 @@ def test_legacy_close_repaired_immediately_without_resetting_anchor_or_journal(t
     assert guard.model.anchor==1.8 and guard.model.released_at==BASE+20*300
     assert guard.model.bars[-2]['close']==100.4
     assert journal.read_bytes()==b'preserve rejected signal journal'
-    assert result['last_closed_m5_utc']==now
+    assert result['last_closed_m5']==now
     history=guard.state_path.with_name('gold_volatility_recovery.jsonl').read_text().splitlines()
     assert [json.loads(line)['status'] for line in history]==['ATTEMPTED','CONFIRMED']
 
@@ -48,7 +48,7 @@ def test_checkpoint_replays_only_changed_tail_and_matches_causal_replay(tmp_path
     rows[-1]=bar(29,100,102,99,100.8)
     rows.append(bar(30));p.mt5.symbol_info_tick.return_value.time=now+300
     p.get_gold_filter_candles=Mock(return_value=rows)
-    result=g.periodic_check(p,now=now+300)
+    result=periodic_market(p,now=now+300)
     reference=g.ChannelPause()
     for row in rows:reference.advance(row)
     assert result['error'] is None
@@ -62,7 +62,7 @@ def test_fresh_retry_replaces_bad_cached_read_in_same_call(tmp_path):
     good=rows+[bar(30)]
     p.mt5.symbol_info_tick.return_value.time=now+300
     p.get_gold_filter_candles=Mock(side_effect=[rows,good])
-    assert g.periodic_check(p,now=now+300)['recovery']['status']=='CONFIRMED'
+    assert periodic_market(p,now=now+300)['recovery']['status']=='CONFIRMED'
     assert guard.model.bars[-1]['time']==now
 
 
@@ -71,16 +71,16 @@ def test_failure_backoff_survives_restart_and_does_not_clear_state(tmp_path):
     original=guard.state_path.read_bytes()
     p.mt5.symbol_info_tick.return_value.time=now+300
     p.get_gold_filter_candles=Mock(return_value=[])
-    assert g.periodic_check(p,now=now+300)['recovery']['status']=='FAILED'
+    assert periodic_market(p,now=now+300)['recovery']['status']=='FAILED'
     assert guard.state_path.read_bytes()==original
     assert p.get_gold_filter_candles.call_count==2
     fresh=g.GoldVolatilityGuard(guard.config_path,guard.state_path)
     p._gold_volatility_guard=fresh
     p.mt5.symbol_info_tick.return_value.time=now+310
-    assert g.periodic_check(p,now=now+310)['state']=='DATA_UNAVAILABLE'
+    assert periodic_market(p,now=now+310)['state']=='DATA_UNAVAILABLE'
     assert p.get_gold_filter_candles.call_count==3  # no immediate second repair
     p.mt5.symbol_info_tick.return_value.time=now+600
-    g.periodic_check(p,now=now+600)
+    periodic_market(p,now=now+600)
     assert p.get_gold_filter_candles.call_count==5
 
 
@@ -97,7 +97,7 @@ def test_unproven_repair_stays_blocked(tmp_path,monkeypatch,problem):
         monkeypatch.setattr(g,'write_json',Mock(side_effect=OSError('disk')))
     p.mt5.symbol_info_tick.return_value.time=now+300
     rows.append(bar(30));p.get_gold_filter_candles=Mock(return_value=rows)
-    assert g.periodic_check(p,now=now+300)['state']=='DATA_UNAVAILABLE'
+    assert periodic_market(p,now=now+300)['state']=='DATA_UNAVAILABLE'
     assert guard.error
     if problem=='wrong_account':p.get_gold_filter_candles.assert_not_called()
 
@@ -106,7 +106,7 @@ def test_normal_update_uses_one_read_and_preserves_repair_history(tmp_path):
     guard,p,rows,now=fixture_guard(tmp_path)
     rows.append(bar(30));p.mt5.symbol_info_tick.return_value.time=now+300
     p.get_gold_filter_candles=Mock(return_value=rows)
-    assert g.periodic_check(p,now=now+300)['state']=='READY'
+    assert periodic_market(p,now=now+300)['state']=='READY'
     assert p.get_gold_filter_candles.call_count==1
     assert not guard.state_path.with_name('gold_volatility_recovery.json').exists()
 
@@ -138,8 +138,8 @@ def test_transient_missing_closed_bar_recovers_on_next_valid_cycle(tmp_path):
     guard,p,rows,now=fixture_guard(tmp_path)
     p.mt5.symbol_info_tick.return_value.time=now+300
     p.get_gold_filter_candles=Mock(return_value=rows)
-    assert g.periodic_check(p,now=now+300)['recovery']['status']=='FAILED'
+    assert periodic_market(p,now=now+300)['recovery']['status']=='FAILED'
     rows.append(bar(30));p.mt5.symbol_info_tick.return_value.time=now+310
-    result=g.periodic_check(p,now=now+310)
+    result=periodic_market(p,now=now+310)
     assert result['error'] is None and result['recovery']['status']=='CONFIRMED'
     assert result['recovery']['confirmation']=='NEXT_VALID_READ'
