@@ -66,16 +66,39 @@ def periodic_market(provider, *, now):
     return g.periodic_check(provider, now=now, monotonic_now=now)
 
 
-def test_exact_threshold_only_up_closed_candle_and_frozen_anchor():
+@pytest.mark.parametrize('trigger', [bar(30, 100, 105, 99, 104), bar(30, 105, 105, 99, 100)])
+def test_exact_threshold_both_directions_closed_candle_and_frozen_anchor(trigger):
     m = warmed()
-    assert m.advance(bar(30, 100, 105, 99, 104)) == 'PAUSE'
+    assert m.advance(trigger) == 'PAUSE'
     assert m.anchor == 2 and m.atr > m.anchor
     frozen = m.anchor
     m.advance(bar(31, 104, 140, 103, 130))
     assert m.anchor == frozen and m.active
-    down = warmed()
-    assert down.advance(bar(30, 105, 105, 99, 100)) is None
-    assert not down.active
+
+
+@pytest.mark.parametrize('candle', [bar(30, 100, 105, 99, 100),
+                                   bar(30, 100, 104.99, 99, 104),
+                                   bar(30, 104, 104.99, 99, 100)])
+def test_neutral_or_below_threshold_does_not_trigger(candle):
+    m = warmed()
+    assert m.advance(candle) is None
+    assert not m.active and m.anchor is None
+
+
+def test_existing_pause_survives_opposite_shock_and_releases_normally():
+    m = warmed()
+    m.advance(bar(30,100,106,99,105))
+    anchor, triggered = m.anchor, m.triggered_at
+    # Resume persisted active state; a downside shock must not reset its anchor.
+    m = g.ChannelPause(**json.loads(json.dumps(asdict(m))))
+    assert m.advance(bar(31,105,106,95,96)) is None
+    assert m.active and m.anchor == anchor and m.triggered_at == triggered
+    events = []
+    for i in range(32,100):
+        event = m.advance(bar(i,100,101,99,100))
+        if event: events.append(event)
+    assert events == ['RELEASE'] and not m.active
+    assert m.anchor == anchor and m.touched
 
 
 def test_touch_is_remembered_but_atr_must_contract():
@@ -108,9 +131,10 @@ def test_disabled_performs_no_market_reads_or_state_writes(tmp_path):
     assert not guard.state_path.exists()
 
 
-def test_open_m5_is_ignored_then_triggers_at_close(tmp_path):
+@pytest.mark.parametrize('trigger', [bar(30,100,140,99,135), bar(30,135,140,99,100)])
+def test_open_m5_is_ignored_then_triggers_at_close(tmp_path, trigger):
     guard = enabled_guard(tmp_path)
-    rows = [bar(i) for i in range(30)] + [bar(30, 100, 140, 99, 135)]
+    rows = [bar(i) for i in range(30)] + [trigger]
     now = BASE + 30 * 300 + 150
     p = fake_provider(rows, now)
     refresh_market(guard, p, now=now)
@@ -186,7 +210,9 @@ def test_dec02_frozen_history_prefixes_and_restart():
         if event:
             events.append((event, b['time'] + 300))
     expected = datetime(2026, 12, 2, 15, 35, tzinfo=timezone.utc).timestamp()
-    assert events == [('PAUSE', expected)]  # 10:35 BRT, raw broker UTC+2
+    # Downside range 14.13 / previous mean 4.0125 = 3.52x, followed
+    # by SMA touch/ATR contraction. The later upside episode is unchanged.
+    assert events == [('PAUSE', 1796196900), ('RELEASE', 1796197500), ('PAUSE', expected)]
     assert m.active and m.touched
     assert m.anchor == pytest.approx(4.237193311491358)
     assert m.atr > 1.5 * m.anchor

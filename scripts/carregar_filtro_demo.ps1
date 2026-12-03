@@ -10,9 +10,24 @@ function Get-Panel {
     if ($owners.Count -ne 1) { throw 'Nao ha um unico painel confirmado na porta 8532.' }
     $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$($owners[0])"
     if ($proc.Name -notmatch '^python(w)?\.exe$' -or
-        $proc.CommandLine -notmatch 'streamlit\s+run' -or
-        $proc.CommandLine -notmatch [regex]::Escape($dashboard)) {
+        $proc.CommandLine -notmatch 'streamlit\s+run') {
         throw 'A porta nao pertence ao painel deste projeto. Nada foi encerrado.'
+    }
+    # Resolve the actual process argument against its own cwd, not this shell's.
+    # Both absolute and relative launchers must identify this exact dashboard.
+    $verify = @'
+import sys
+from pathlib import Path
+import psutil
+p = psutil.Process(int(sys.argv[1]))
+a = p.cmdline()
+valid = len(a) >= 5 and a[1:4] == ['-m', 'streamlit', 'run']
+target = (Path(p.cwd()) / a[4]).resolve() if valid else None
+print('PANEL_IDENTITY_OK' if target == Path(sys.argv[2]).resolve() else 'PANEL_IDENTITY_REJECTED')
+'@
+    $identity = & $proc.ExecutablePath -c $verify $proc.ProcessId $dashboard
+    if ($LASTEXITCODE -ne 0 -or $identity -ne 'PANEL_IDENTITY_OK') {
+        throw 'Diretorio e argumento do painel nao confirmam este projeto. Nada foi encerrado.'
     }
     return $proc
 }

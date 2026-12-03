@@ -43,6 +43,41 @@ def test_legacy_close_repaired_immediately_without_resetting_anchor_or_journal(t
     assert [json.loads(line)['status'] for line in history]==['ATTEMPTED','CONFIRMED']
 
 
+@pytest.mark.parametrize('old_close,new_close', [
+    (100.8,99.2),(100.8,100),(99.2,100.8),(99.2,100),(100,100.8),(100,99.2)
+])
+def test_legacy_repair_rejects_every_direction_class_change(tmp_path, old_close, new_close):
+    guard = enabled_guard(tmp_path)
+    guard.config = g.read_config(guard.config_path)
+    rows = [bar(i) for i in range(30)]
+    rows[-1] = bar(29,100,101,99,old_close)
+    model = g.ChannelPause()
+    for row in rows: model.advance(row)
+    model.active = True; model.anchor = 2; model.triggered_at = BASE + 10*300
+    guard._save(model,[],0,BASE+30*300)
+    saved = guard.state_path.read_bytes()
+    before = asdict(guard.model)
+    revised = rows[:-1] + [bar(29,100,101,99,new_close)]
+    with pytest.raises(g.CandleDataError, match='checkpoint anterior indisponivel'):
+        guard._advance_window(revised,repair=True)
+    assert asdict(guard.model) == before
+    assert guard.state_path.read_bytes() == saved
+
+
+def test_legacy_downside_close_revision_with_same_direction_remains_repairable(tmp_path):
+    guard = enabled_guard(tmp_path)
+    guard.config = g.read_config(guard.config_path)
+    rows = [bar(i) for i in range(30)] + [bar(30,105,105,99,100)]
+    model = g.ChannelPause()
+    for row in rows: model.advance(row)
+    guard._save(model,[],0,BASE+31*300)
+    revised = rows[:-1] + [bar(30,105,105,99,100.4)]
+    repaired, _ = guard._advance_window(revised,repair=True)
+    assert repaired.active and repaired.anchor == model.anchor
+    assert repaired.triggered_at == model.triggered_at
+    assert repaired.bars[-1]['close'] == 100.4
+
+
 def test_checkpoint_replays_only_changed_tail_and_matches_causal_replay(tmp_path):
     guard,p,rows,now=fixture_guard(tmp_path)
     rows[-1]=bar(29,100,102,99,100.8)

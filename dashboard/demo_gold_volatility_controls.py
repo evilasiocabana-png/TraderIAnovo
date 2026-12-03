@@ -1,7 +1,7 @@
 """Shared Demo decision control: never launches or restarts any process."""
 from datetime import datetime, timezone
 import streamlit as st
-from application.demo_gold_volatility import VERSION, STATUS, read_config, set_enabled
+from application.demo_gold_volatility import VERSION, STATUS, TRIGGER_RULE, read_config, set_enabled
 from core.dual_mt5 import read_json
 
 
@@ -15,7 +15,7 @@ def render_gold_volatility_controls():
     with st.form('demo_gold_volatility_form'):
         enabled = st.checkbox('Filtrar novas entradas de XAUUSD na Demo antes de enviar para as duas contas',
                               value=config['enabled'], key='demo_gold_volatility_enabled')
-        st.caption('Pausa apos M5 fechado em alta >= 3x a amplitude media anterior. '
+        st.caption('Pausa apos M5 fechado em alta ou em baixa >= 3x a amplitude media anterior. '
                    'Retoma apos toque na SMA20 e ATR14 <= 1,5x o ATR pre-pico. '
                    'Inclui reforcos. A Real acompanha o sinal liberado, com seu TP um tick mais proximo.')
         applied = st.form_submit_button('Salvar filtro do ouro')
@@ -34,6 +34,10 @@ def render_gold_volatility_controls():
     except (KeyError, TypeError, ValueError):
         recent = False
     if recent:
+        if observed.get('trigger_rule') == TRIGGER_RULE:
+            st.caption('Regra em alta ou em baixa carregada pelo processo Demo.')
+        else:
+            st.caption('Regra em alta ou em baixa ainda sem confirmacao no processo Demo; requer recarga manual.')
         labels = {'READY': 'Liberado para novo sinal', 'PAUSED': 'Pausa por volatilidade',
                   'DISABLED': 'Desligado', 'DATA_UNAVAILABLE': 'Dados indisponiveis; ouro bloqueado'}
         st.caption('Ultima verificacao da Demo: ' + labels.get(observed.get('state'), 'Nao confirmada'))

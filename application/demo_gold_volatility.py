@@ -20,6 +20,7 @@ _LOCK = RLock()
 REPAIR_MAX_BARS = 200
 REPAIR_RETRY_SECONDS = 300
 CLOCK_SOURCE = 'MT5_SEQUENCE_MONOTONIC_V1'
+TRIGGER_RULE = 'CLOSED_M5_BOTH_DIRECTIONS_3X_V1'
 
 
 class CandleDataError(ValueError):
@@ -114,8 +115,11 @@ class ChannelPause:
         if len(self.bars) >= 20 and previous_atr is not None:
             baseline = sum(b['high'] - b['low'] for b in self.bars[-12:]) / 12
             sma = sum(b['close'] for b in self.bars[-20:]) / 20
-            shock = (baseline > 0 and bar['close'] > bar['open']
-                     and bar['high'] - bar['low'] >= 3 * baseline)
+            shock = (
+                baseline > 0
+                and bar['close'] != bar['open']
+                and bar['high'] - bar['low'] >= 3 * baseline
+            )
             if self.active:
                 self.touched = self.touched or bar['low'] <= sma <= bar['high']
                 if self.touched and self.atr <= 1.5 * self.anchor and not shock:
@@ -304,12 +308,13 @@ class GoldVolatilityGuard:
             elif len(differences) == 1 and differences[0] == model.bars[-1]:
                 # Migration of legacy state without checkpoints: changing ONLY
                 # the last close cannot change its ATR, touch, or shock if its
-                # bullish/nonbullish classification is unchanged. Next bars use
+                # up/down/neutral classification is unchanged. Next bars use
                 # the corrected previous close. Never infer an older pause state.
                 old = model.bars[-1]
                 new = current.get(old['time'])
                 if (not new or any(new[k] != old[k] for k in ('time','open','high','low'))
-                        or (new['close'] > new['open']) != (old['close'] > old['open'])):
+                        or ((new['close'] > new['open']) - (new['close'] < new['open']))
+                        != ((old['close'] > old['open']) - (old['close'] < old['open']))):
                     raise CandleDataError('Revisao exige checkpoint anterior indisponivel')
                 model.bars[-1] = dict(new)
                 checkpoints = []
@@ -390,7 +395,8 @@ class GoldVolatilityGuard:
         return None
 
     def status(self):
-        return dict(version=VERSION, clock_source=CLOCK_SOURCE, enabled=self.config['enabled'],
+        return dict(version=VERSION, clock_source=CLOCK_SOURCE, trigger_rule=TRIGGER_RULE,
+                    enabled=self.config['enabled'],
                     checked_monotonic_at=self.checked_mono, periodic_monotonic_at=self.periodic_mono,
                     current_m5_open=self.current_m5, expected_closed_m5=self.expected_closed,
                     state='DATA_UNAVAILABLE' if self.error else 'DISABLED' if not self.config['enabled']
